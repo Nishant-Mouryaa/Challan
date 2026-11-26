@@ -58,6 +58,11 @@ const navGroups = [
       icon: 'files',
       href: '/dtdc-mis',
     },
+    {
+      label: 'MIS billing',
+      icon: 'receipt',
+      href: '/mis-billing',
+    },
   ],
 },
   {

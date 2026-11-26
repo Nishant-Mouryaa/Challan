@@ -1,0 +1,156 @@
+import {
+  apiError,
+  isUuid,
+  optionalDate,
+  positiveInteger,
+  requireObject,
+  withMisWorkspace,
+} from '../../../../../lib/misApi';
+import {
+  buildInvoiceDraft,
+  toInvoiceSummary,
+} from '../../../../../lib/misBillingApi';
+import { fromPaise } from '../../../../../lib/misBilling';
+
+const SUMMARY_COLUMNS =
+  'id, client_id, invoice_no, invoice_date, period_from, period_to, status, ' +
+  'bill_to, consignment_count, total, created_at';
+
+// Invoice date is "today" in India, whatever the server clock says.
+const todayInIndia = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(
+    new Date()
+  );
+
+export default withMisWorkspace(
+  ['GET', 'POST'],
+  async (req, res, { workspaceId, supabase }) => {
+    if (req.method === 'GET') {
+      const page = positiveInteger(req.query.page, 'Page', 1, 100000);
+      const pageSize = positiveInteger(req.query.pageSize, 'Page size', 50, 200);
+      const offset = (page - 1) * pageSize;
+
+      let query = supabase
+        .from('mis_invoices')
+        .select(SUMMARY_COLUMNS, { count: 'exact' })
+        .eq('workspace_id', workspaceId);
+
+      if (req.query.clientId) {
+        if (!isUuid(req.query.clientId)) throw apiError(400, 'Client is invalid.');
+        query = query.eq('client_id', req.query.clientId);
+      }
+
+      const { data, count, error } = await query
+        .order('created_at', { ascending: false })
+        .range(offset, offset + pageSize - 1);
+
+      if (error) throw error;
+
+      return res.status(200).json({
+        invoices: data.map(toInvoiceSummary),
+        pagination: {
+          page,
+          pageSize,
+          total: count || 0,
+          totalPages: Math.ceil((count || 0) / pageSize),
+        },
+      });
+    }
+
+    const body = requireObject(req.body);
+    const from = optionalDate(body.from, 'Start date');
+    const to = optionalDate(body.to, 'End date');
+
+    const draft = await buildInvoiceDraft(supabase, workspaceId, {
+      clientId: body.clientId,
+      from,
+      to,
+      excludeIds: Array.isArray(body.excludeIds) ? body.excludeIds : [],
+    });
+
+    if (!draft.lines.length) {
+      throw apiError(
+        400,
+        'There is nothing to bill for this client and date range.'
+      );
+    }
+
+    const { settings, card, client, totals } = draft;
+
+    const header = {
+      supplyType: draft.sameState ? 'intra' : 'inter',
+      freightTotal: fromPaise(totals.freight),
+      fuelSurchargePct: Number(card.fuel_surcharge_pct),
+      fuelSurcharge: fromPaise(totals.fuel),
+      taxableValue: fromPaise(totals.taxable),
+      gstRate: Number(settings.gst_rate),
+      cgst: fromPaise(totals.cgst),
+      sgst: fromPaise(totals.sgst),
+      igst: fromPaise(totals.igst),
+      roundOff: fromPaise(totals.roundOff),
+      total: fromPaise(totals.total),
+      seller: {
+        name: settings.business_name,
+        address: settings.address,
+        city: settings.city,
+        state: settings.state,
+        pincode: settings.pincode,
+        gstin: settings.gstin,
+        phone: settings.phone,
+        email: settings.email,
+      },
+      billTo: {
+        name: card.billing_name || client.name,
+        address: card.billing_address,
+        state: card.billing_state,
+        gstin: card.gstin,
+      },
+      terms: {
+        sacCode: settings.sac_code,
+        bankDetails: settings.bank_details,
+        notes: settings.terms,
+      },
+    };
+
+    const lines = draft.lines.map((line, index) => ({
+      shipmentId: line.shipmentId,
+      lineNo: index + 1,
+      consignmentNo: line.consignmentNo,
+      bookingDate: line.bookingDate,
+      recipientName: line.recipientName,
+      destinationCity: line.destinationCity,
+      destinationState: line.destinationState,
+      destinationPincode: line.destinationPincode,
+      weightKg: line.weightKg,
+      zone: line.zone,
+      freight: fromPaise(line.freightPaise),
+    }));
+
+    const { data, error } = await supabase.rpc('create_mis_invoice', {
+      p_workspace_id: workspaceId,
+      p_client_id: client.id,
+      p_invoice_date: todayInIndia(),
+      p_period_from: from,
+      p_period_to: to,
+      p_prefix: settings.invoice_prefix,
+      p_header: header,
+      p_lines: lines,
+    });
+
+    if (error?.code === '23505') {
+      throw apiError(
+        409,
+        'Some of these consignments were just billed on another invoice. Preview again.'
+      );
+    }
+
+    if (error) throw error;
+
+    return res.status(201).json({
+      invoice: { id: data.id, invoiceNo: data.invoiceNo },
+      unrated: draft.unrated.length,
+    });
+  }
+);
+
+export const config = { api: { bodyParser: { sizeLimit: '256kb' } } };
