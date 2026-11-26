@@ -124,3 +124,9 @@
     box-shadow: none !important;
   }
 }
+
+@media print {
+  @page { size: A4 portrait; margin: 8mm; }
+  body.printing-invoice { background: #fff !important; }
+  body.printing-invoice [data-print-area] { left: 0; top: 0; width: 100%; margin: 0; }
+}

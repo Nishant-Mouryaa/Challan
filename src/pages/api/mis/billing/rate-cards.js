@@ -9,6 +9,7 @@ import { cleanRates } from '../../../../lib/misBilling';
 
 const toCard = (row) =>
   row && {
+    clientCode: row.client_code || '',
     billingName: row.billing_name,
     billingAddress: row.billing_address,
     billingState: row.billing_state,
@@ -116,6 +117,7 @@ export default withMisWorkspace(
         {
           workspace_id: workspaceId,
           client_id: body.clientId,
+          client_code: text(body.clientCode, 'Client code', 40),
           billing_name: text(body.billingName, 'Billing name', 160),
           billing_address: text(body.billingAddress, 'Billing address', 400),
           billing_state: text(body.billingState, 'Billing state', 80),

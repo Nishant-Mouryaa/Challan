@@ -9,8 +9,9 @@ import {
 import {
   buildInvoiceDraft,
   toInvoiceSummary,
+  applyInvoiceLineEdits,
 } from '../../../../../lib/misBillingApi';
-import { fromPaise } from '../../../../../lib/misBilling';
+import { computeTotals, fromPaise } from '../../../../../lib/misBilling';
 
 const SUMMARY_COLUMNS =
   'id, client_id, invoice_no, invoice_date, period_from, period_to, status, ' +
@@ -66,6 +67,7 @@ export default withMisWorkspace(
       from,
       to,
       excludeIds: Array.isArray(body.excludeIds) ? body.excludeIds : [],
+      manualLines: Array.isArray(body.manualLines) ? body.manualLines : [],
     });
 
     if (!draft.lines.length) {
@@ -75,12 +77,15 @@ export default withMisWorkspace(
       );
     }
 
-    const { settings, card, client, totals } = draft;
+    const { settings, card, client } = draft;
+    const finalLines = applyInvoiceLineEdits(draft, body.lines);
+    const totals = computeTotals(finalLines, { fuelPct: 30, gstRate: settings.gst_rate, sameState: draft.sameState });
 
     const header = {
       supplyType: draft.sameState ? 'intra' : 'inter',
       freightTotal: fromPaise(totals.freight),
-      fuelSurchargePct: Number(card.fuel_surcharge_pct),
+      otherChargesTotal: fromPaise(totals.otherCharges),
+      fuelSurchargePct: 30,
       fuelSurcharge: fromPaise(totals.fuel),
       taxableValue: fromPaise(totals.taxable),
       gstRate: Number(settings.gst_rate),
@@ -101,6 +106,7 @@ export default withMisWorkspace(
       },
       billTo: {
         name: card.billing_name || client.name,
+        clientCode: card.client_code || '',
         address: card.billing_address,
         state: card.billing_state,
         gstin: card.gstin,
@@ -112,8 +118,17 @@ export default withMisWorkspace(
       },
     };
 
-    const lines = draft.lines.map((line, index) => ({
+    const lines = finalLines.map((line, index) => ({
       shipmentId: line.shipmentId,
+      courierProvider: line.courierProvider,
+      sourceType: line.sourceType,
+      fuelApplicable: line.fuelApplicable,
+      fuelPct: line.fuelPct,
+      fuelAmount: fromPaise(line.fuelApplicable ? Math.round((line.freightPaise * 30) / 100) : 0),
+      oda: fromPaise(line.odaPaise),
+      riskSurcharge: fromPaise(line.riskPaise),
+      misc: fromPaise(line.miscPaise),
+      referenceNo: line.referenceNo || '',
       lineNo: index + 1,
       consignmentNo: line.consignmentNo,
       bookingDate: line.bookingDate,
@@ -124,6 +139,8 @@ export default withMisWorkspace(
       weightKg: line.weightKg,
       zone: line.zone,
       freight: fromPaise(line.freightPaise),
+      originalSnapshot: { ...draft.lines.find((item) => item.lineKey === line.lineKey) },
+      editedSnapshot: { ...line },
     }));
 
     const { data, error } = await supabase.rpc('create_mis_invoice', {

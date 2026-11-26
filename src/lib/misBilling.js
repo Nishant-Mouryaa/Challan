@@ -169,7 +169,15 @@ export function priceShipments(shipments, card, settings) {
     }
 
     lines.push({
+      lineKey: `dtdc:${shipment.id}`,
       shipmentId: shipment.id,
+      courierProvider: 'DTDC',
+      sourceType: 'dtdc',
+      fuelApplicable: false,
+      fuelPct: 30,
+      odaPaise: 0,
+      riskPaise: 0,
+      miscPaise: 0,
       consignmentNo: shipment.consignment_no,
       bookingDate: shipment.booking_date || '',
       recipientName: shipment.recipient_name || '',
@@ -189,12 +197,24 @@ export function priceShipments(shipments, card, settings) {
    TOTALS: freight + fuel surcharge + GST (CGST+SGST or IGST)
    --------------------------------------------------------- */
 
-export function computeTotals(lines, { fuelPct, gstRate, sameState }) {
-  const freight = lines.reduce((sum, l) => sum + l.freightPaise, 0);
+export function computeTotals(lines, { fuelPct = 30, gstRate, sameState }) {
+  const freight = lines.reduce((sum, l) => sum + Number(l.freightPaise || 0), 0);
+  const otherCharges = lines.reduce((sum, l) => sum + Number(l.odaPaise || 0) + Number(l.riskPaise || 0) + Number(l.miscPaise || 0), 0);
 
-  const fuel = Math.round((freight * Number(fuelPct || 0)) / 100);
-  const taxable = freight + fuel;
+  // New invoices calculate fuel independently for each consignment.
+  // Keep the legacy aggregate behaviour for callers using old line shapes.
+  const hasLineFuelChoices = lines.some((line) =>
+    Object.prototype.hasOwnProperty.call(line, 'fuelApplicable')
+  );
+  const fuel = hasLineFuelChoices
+    ? lines.reduce((sum, line) => {
+        if (!line.fuelApplicable) return sum;
+        const pct = Number(line.fuelPct ?? fuelPct ?? 30);
+        return sum + Math.round((Number(line.freightPaise || 0) * pct) / 100);
+      }, 0)
+    : Math.round((freight * Number(fuelPct || 0)) / 100);
 
+  const taxable = freight + otherCharges + fuel;
   const gstTotal = Math.round((taxable * Number(gstRate || 0)) / 100);
 
   let cgst = 0;
@@ -213,6 +233,7 @@ export function computeTotals(lines, { fuelPct, gstRate, sameState }) {
 
   return {
     freight,
+    otherCharges,
     fuel,
     taxable,
     cgst,

@@ -49,6 +49,11 @@ async function sendExcel(res, invoice) {
     { header: 'Zone', key: 'zone', width: 22 },
     { header: 'Weight (kg)', key: 'wt', width: 12 },
     { header: 'Freight (INR)', key: 'freight', width: 14 },
+    { header: 'ODA (INR)', key: 'oda', width: 12 },
+    { header: 'Risk surcharge (INR)', key: 'risk', width: 16 },
+    { header: 'Misc (INR)', key: 'misc', width: 12 },
+    { header: 'Total (INR)', key: 'total', width: 14 },
+    { header: 'Reference No.', key: 'reference', width: 18 },
   ];
 
   const header = sheet.getRow(1);
@@ -72,16 +77,22 @@ async function sendExcel(res, invoice) {
       zone: zoneLabel[line.zone] || line.zone,
       wt: line.weightKg,
       freight: line.freight,
+      oda: line.oda,
+      risk: line.riskSurcharge,
+      misc: line.misc,
+      total: line.freight + line.oda + line.riskSurcharge + line.misc,
+      reference: line.referenceNo,
     });
   }
 
   const last = invoice.lines.length + 1;
   const money = '#,##0.00';
 
-  sheet.getColumn('freight').numFmt = money;
+  ['freight', 'oda', 'risk', 'misc', 'total'].forEach((key) => { sheet.getColumn(key).numFmt = money; });
 
   const summary = [
     ['Freight total', invoice.freightTotal],
+    ['ODA + RS + Misc', invoice.otherChargesTotal],
     [`Fuel surcharge (${invoice.fuelSurchargePct}%)`, invoice.fuelSurcharge],
     ['Taxable value', invoice.taxableValue],
     ...(invoice.supplyType === 'intra'
@@ -98,15 +109,15 @@ async function sendExcel(res, invoice) {
 
   summary.forEach(([label, value], index) => {
     const row = sheet.addRow([]);
-    row.getCell(8).value = label;
-    row.getCell(9).value = value;
-    row.getCell(9).numFmt = money;
+    row.getCell(10).value = label;
+    row.getCell(11).value = value;
+    row.getCell(11).numFmt = money;
 
     if (index === summary.length - 1) row.font = { bold: true };
   });
 
   sheet.views = [{ state: 'frozen', ySplit: 1 }];
-  sheet.autoFilter = { from: 'A1', to: `I${last}` };
+  sheet.autoFilter = { from: 'A1', to: `K${last}` };
 
   const buffer = Buffer.from(await workbook.xlsx.writeBuffer());
   const safeNo = invoice.invoiceNo.replace(/[^A-Za-z0-9-]+/g, '-');

@@ -4,6 +4,8 @@ import {
   fromPaise,
   isSameState,
   priceShipments,
+  classifyZone,
+  computeFreightPaise,
 } from './misBilling';
 
 export const SETTINGS_COLUMNS =
@@ -12,7 +14,7 @@ export const SETTINGS_COLUMNS =
   'sac_code, gst_rate, bank_details, terms, updated_at';
 
 export const CARD_COLUMNS =
-  'client_id, billing_name, billing_address, billing_state, gstin, ' +
+  'client_id, client_code, billing_name, billing_address, billing_state, gstin, ' +
   'fuel_surcharge_pct, slab_kg, min_charge, rates, updated_at';
 
 const SHIPMENT_COLUMNS =
@@ -136,7 +138,7 @@ async function alreadyBilledIds(supabase, workspaceId, ids) {
 export async function buildInvoiceDraft(
   supabase,
   workspaceId,
-  { clientId, from, to, excludeIds = [] }
+  { clientId, from, to, excludeIds = [], manualLines = [] }
 ) {
   if (!isUuid(clientId)) throw apiError(400, 'Choose a client.');
 
@@ -212,7 +214,73 @@ export async function buildInvoiceDraft(
     (row) => !billed.has(row.id) && !excluded.has(row.id)
   );
 
-  const { lines, unrated } = priceShipments(candidates, card, settings);
+  const { lines: importedLines, unrated } = priceShipments(candidates, card, settings);
+  const lines = [...importedLines];
+
+  if (!Array.isArray(manualLines) || manualLines.length > 500) {
+    throw apiError(400, 'You can add up to 500 external consignments at a time.');
+  }
+
+  for (const [index, item] of manualLines.entries()) {
+    const consignmentNo = String(item.consignmentNo || '').trim();
+    const courierProvider = String(item.courierProvider || '').trim();
+    const weightKg = Number(item.weightKg);
+    const destinationCity = String(item.destinationCity || '').trim();
+    const destinationState = String(item.destinationState || '').trim();
+    const destinationPincode = String(item.destinationPincode || '').trim();
+
+    if (!consignmentNo || consignmentNo.length > 100) {
+      throw apiError(400, `External consignment ${index + 1}: enter a valid AWB number.`);
+    }
+    if (!courierProvider || courierProvider.length > 80) {
+      throw apiError(400, `External consignment ${index + 1}: choose a courier provider.`);
+    }
+    if (!Number.isFinite(weightKg) || weightKg <= 0 || weightKg > 10000) {
+      throw apiError(400, `External consignment ${index + 1}: weight must be greater than zero.`);
+    }
+
+    const zone = classifyZone(
+      { city: destinationCity, state: destinationState, pincode: destinationPincode },
+      { city: settings.origin_city, state: settings.origin_state, pincode: settings.origin_pincode },
+      settings.metro_cities
+    );
+    const freightPaise = computeFreightPaise(weightKg, card.rates?.[zone], card);
+    if (freightPaise === null) {
+      throw apiError(400, `No ${zone} DTDC rate exists for external consignment ${consignmentNo}.`);
+    }
+
+    lines.push({
+      lineKey: `external:${index}`,
+      shipmentId: null,
+      consignmentNo,
+      bookingDate: item.bookingDate || from,
+      recipientName: String(item.recipientName || '').trim(),
+      destinationCity,
+      destinationState,
+      destinationPincode,
+      weightKg,
+      zone,
+      freightPaise,
+      courierProvider,
+      sourceType: 'external',
+      fuelApplicable: false,
+      fuelPct: 30,
+      odaPaise: 0,
+      riskPaise: 0,
+      miscPaise: 0,
+      referenceNo: String(item.referenceNo || '').trim(),
+    });
+  }
+
+
+  const consignmentKeys = new Set();
+  for (const line of lines) {
+    const key = `${String(line.courierProvider || 'DTDC').normalize('NFKC').trim().toUpperCase()}::${String(line.consignmentNo || '').normalize('NFKC').trim().toUpperCase()}`;
+    if (consignmentKeys.has(key)) {
+      throw apiError(400, `Duplicate consignment ${line.consignmentNo} for ${line.courierProvider || 'DTDC'}.`);
+    }
+    consignmentKeys.add(key);
+  }
 
   if (lines.length > MAX_LINES) {
     throw apiError(
@@ -235,7 +303,7 @@ export async function buildInvoiceDraft(
   const sameState = isSameState(card.billing_state, settings.state);
 
   const totals = computeTotals(lines, {
-    fuelPct: card.fuel_surcharge_pct,
+    fuelPct: 30,
     gstRate: settings.gst_rate,
     sameState,
   });
@@ -265,7 +333,13 @@ export async function buildInvoiceDraft(
 
 export function lineToResponse(line) {
   return {
+    lineKey: line.lineKey,
     shipmentId: line.shipmentId,
+    courierProvider: line.courierProvider || 'DTDC',
+    sourceType: line.sourceType || 'dtdc',
+    fuelApplicable: Boolean(line.fuelApplicable),
+    fuelPct: Number(line.fuelPct ?? 30),
+    freightOverride: false,
     consignmentNo: line.consignmentNo,
     bookingDate: line.bookingDate,
     recipientName: line.recipientName,
@@ -275,12 +349,88 @@ export function lineToResponse(line) {
     weightKg: line.weightKg,
     zone: line.zone,
     freight: fromPaise(line.freightPaise),
+    oda: fromPaise(line.odaPaise || 0),
+    riskSurcharge: fromPaise(line.riskPaise || 0),
+    misc: fromPaise(line.miscPaise || 0),
+    referenceNo: line.referenceNo || '',
   };
+}
+
+export function applyInvoiceLineEdits(draft, submittedLines) {
+  if (!Array.isArray(submittedLines) || submittedLines.length !== draft.lines.length) {
+    throw apiError(400, 'The invoice lines changed. Preview the invoice again.');
+  }
+
+  const original = new Map(draft.lines.map((line) => [line.lineKey, line]));
+  const seen = new Set();
+  const lines = submittedLines.map((input) => {
+    const key = String(input.lineKey || '');
+    const base = original.get(key);
+    if (!base || seen.has(key)) throw apiError(400, 'An invoice consignment is invalid or duplicated.');
+    seen.add(key);
+
+    const text = (value, label, max) => {
+      const result = String(value ?? '').trim();
+      if (result.length > max) throw apiError(400, `${label} is too long.`);
+      return result;
+    };
+    const money = (value, label) => {
+      const n = Number(value);
+      if (!Number.isFinite(n) || n < 0 || n > 10000000) throw apiError(400, `${label} must be a valid non-negative amount.`);
+      return Math.round(n * 100);
+    };
+    const consignmentNo = text(input.consignmentNo, 'Consignment number', 100);
+    const courierProvider = text(input.courierProvider || base.courierProvider || 'DTDC', 'Courier provider', 80);
+    if (!consignmentNo) throw apiError(400, 'Every consignment needs an AWB / consignment number.');
+    if (!courierProvider) throw apiError(400, 'Every consignment needs a courier provider.');
+    const weight = Number(input.weightKg);
+    if (!Number.isFinite(weight) || weight <= 0 || weight > 10000) throw apiError(400, 'Every consignment needs a valid weight.');
+    const fuelPct = Number(input.fuelPct ?? 30);
+    if (!Number.isFinite(fuelPct) || fuelPct < 0 || fuelPct > 100) throw apiError(400, 'Fuel surcharge must be between 0 and 100%.');
+
+    const destination = {
+      city: text(input.destinationCity, 'Destination city', 100),
+      state: text(input.destinationState, 'Destination state', 100),
+      pincode: text(input.destinationPincode, 'Destination PIN', 12),
+    };
+    const weightChanged = weight !== Number(base.weightKg) || destination.city !== base.destinationCity || destination.state !== base.destinationState || destination.pincode !== base.destinationPincode;
+    const submittedFreight = money(input.freight, 'Freight');
+    let freightPaise = submittedFreight;
+    let zone = base.zone;
+    if (weightChanged && submittedFreight === Number(base.freightPaise)) {
+      zone = classifyZone(destination, { city: draft.settings.origin_city, state: draft.settings.origin_state, pincode: draft.settings.origin_pincode }, draft.settings.metro_cities);
+      freightPaise = computeFreightPaise(weight, draft.card.rates?.[zone], draft.card);
+      if (freightPaise === null) throw apiError(400, `No ${zone} rate exists for ${text(input.consignmentNo, 'Consignment number', 100)}.`);
+    }
+
+    return {
+      ...base,
+      consignmentNo,
+      courierProvider,
+      bookingDate: text(input.bookingDate, 'Booking date', 10),
+      recipientName: text(input.recipientName, 'Recipient', 160),
+      destinationCity: destination.city,
+      destinationState: destination.state,
+      destinationPincode: destination.pincode,
+      weightKg: weight,
+      zone,
+      freightPaise,
+      odaPaise: money(input.oda, 'ODA charges'),
+      riskPaise: money(input.riskSurcharge, 'Risk surcharge'),
+      miscPaise: money(input.misc, 'Miscellaneous charges'),
+      referenceNo: text(input.referenceNo, 'Reference number', 100),
+      fuelApplicable: Boolean(input.fuelApplicable),
+      fuelPct: 30,
+    };
+  });
+
+  return lines;
 }
 
 export function totalsToResponse(totals) {
   return {
     freight: fromPaise(totals.freight),
+    otherCharges: fromPaise(totals.otherCharges || 0),
     fuelSurcharge: fromPaise(totals.fuel),
     taxableValue: fromPaise(totals.taxable),
     cgst: fromPaise(totals.cgst),
@@ -315,6 +465,7 @@ export function toInvoiceDetail(row, lines) {
     terms: row.terms,
     supplyType: row.supply_type,
     freightTotal: Number(row.freight_total),
+    otherChargesTotal: Number(row.other_charges_total || 0),
     fuelSurchargePct: Number(row.fuel_surcharge_pct),
     fuelSurcharge: Number(row.fuel_surcharge),
     taxableValue: Number(row.taxable_value),
@@ -335,6 +486,15 @@ export function toInvoiceDetail(row, lines) {
       weightKg: Number(line.weight_kg),
       zone: line.zone,
       freight: Number(line.freight),
+      courierProvider: line.courier_provider || 'DTDC',
+      sourceType: line.source_type || 'dtdc',
+      fuelApplicable: Boolean(line.fuel_applicable),
+      fuelPct: Number(line.fuel_pct || 30),
+      fuelAmount: Number(line.fuel_amount || 0),
+      oda: Number(line.oda_amount || 0),
+      riskSurcharge: Number(line.risk_surcharge || 0),
+      misc: Number(line.misc_amount || 0),
+      referenceNo: line.reference_number || '',
     })),
   };
 }

@@ -38,13 +38,20 @@ assert.equal(lines[1].freightPaise, 6000 + 2 * 5000); // 1.2kg -> 3 slabs: 60 + 
 assert.equal(unrated.length, 2);
 
 // Totals: freight 30+160=190, fuel 10% = 19, taxable 209, GST18 = 37.62, gross 246.62 -> 247
-let t = computeTotals(lines, { fuelPct: 10, gstRate: 18, sameState: false });
+let t = computeTotals(lines.map(({ fuelApplicable, fuelPct, ...line }) => line), { fuelPct: 10, gstRate: 18, sameState: false });
 assert.deepEqual(
   [t.freight, t.fuel, t.taxable, t.igst, t.cgst, t.sgst, t.roundOff, t.total],
   [19000, 1900, 20900, 3762, 0, 0, 38, 24700]);
-t = computeTotals(lines, { fuelPct: 10, gstRate: 18, sameState: true });
+t = computeTotals(lines.map(({ fuelApplicable, fuelPct, ...line }) => line), { fuelPct: 10, gstRate: 18, sameState: true });
 assert.equal(t.cgst + t.sgst, 3762); assert.equal(t.igst, 0);
 assert.equal(t.freight + t.fuel + t.cgst + t.sgst + t.igst + t.roundOff, t.total);
+
+const selectedFuel = lines.map((line, index) => ({ ...line, fuelApplicable: index === 0, fuelPct: 30, odaPaise: index === 0 ? 5000 : 0, riskPaise: 0, miscPaise: 0 }));
+t = computeTotals(selectedFuel, { fuelPct: 30, gstRate: 18, sameState: false });
+assert.equal(t.fuel, Math.round((selectedFuel[0].freightPaise * 30) / 100));
+assert.equal(t.otherCharges, 5000);
+assert.equal(t.taxable, t.freight + t.otherCharges + t.fuel);
+assert.equal(selectedFuel.every((line) => line.fuelPct === 30), true);
 
 assert.equal(cleanRates({ local: { first: 'x' } }), null);
 assert.deepEqual(cleanRates({ local: { first: '30', extra: '' }, roi: { first: '' } }), { local: { first: 30, extra: 0 } });
