@@ -85,7 +85,7 @@ const EMPTY_PROFILE = {
   originState: '',
   originPincode: '',
   metroCities: '',
-  invoicePrefix: 'INV',
+  invoicePrefix: 'AN',
   sacCode: '996812',
   gstRate: 18,
   bankDetails: '',
@@ -641,7 +641,7 @@ function RateCardsTab({ clients, onSaved, onError }) {
           <section className={s.card}>
             <h2>Bill-to details</h2>
             <p className={s.hint}>
-              The state decides tax: same state as you means CGST + SGST, a different state means IGST.
+              MIS invoices use CGST and SGST at half of the configured GST rate each. Bill-to state is kept for the invoice address.
             </p>
             <div className={s.grid}>
               <label className={s.field}>
@@ -726,12 +726,11 @@ function NewInvoiceTab({ clients, ratedCount, onCreated, onError, onGoRates }) {
     const taxable = freight + other + fuel;
     const gstRate = Number(source.gstRate || 0);
     const gst = Math.round(taxable * gstRate) / 100;
-    const cgst = source.supplyType === 'intra' ? Math.floor(gst * 100 / 2) / 100 : 0;
-    const sgst = source.supplyType === 'intra' ? Math.round((gst - cgst) * 100) / 100 : 0;
-    const igst = source.supplyType === 'inter' ? gst : 0;
+    const cgst = Math.floor(gst * 100 / 2) / 100;
+    const sgst = Math.round((gst - cgst) * 100) / 100;
     const gross = taxable + gst;
     const total = Math.round(gross);
-    return { freight, otherCharges: other, fuelSurcharge: fuel, taxableValue: taxable, cgst, sgst, igst, roundOff: total - gross, total };
+    return { freight, otherCharges: other, fuelSurcharge: fuel, taxableValue: taxable, cgst, sgst, roundOff: total - gross, total };
   };
 
   const updateLine = (lineKey, field, value) => {
@@ -862,7 +861,7 @@ function NewInvoiceTab({ clients, ratedCount, onCreated, onError, onGoRates }) {
       {preview && (
         <section className={s.card}>
           <h2>{preview.client.name}</h2>
-          <p className={s.hint}>{shortDate(from)} to {shortDate(to)} · {preview.supplyType === 'intra' ? 'CGST + SGST' : 'IGST'} · Fuel surcharge {preview.fuelSurchargePct}% (select per consignment) · GST {preview.gstRate}%</p>
+          <p className={s.hint}>{shortDate(from)} to {shortDate(to)} · CGST + SGST · Fuel surcharge {preview.fuelSurchargePct}% (select per consignment) · GST {preview.gstRate}%</p>
           <div className={s.stats}><div className={s.stat}><strong>{preview.lines.length}</strong><span>Consignments</span></div><div className={s.stat}><strong>{preview.counts.alreadyBilled}</strong><span>Already billed</span></div><div className={s.stat}><strong>{preview.counts.unrated}</strong><span>Unable to price</span></div><div className={s.stat}><strong>{preview.counts.unmapped}</strong><span>Unmapped DTDC</span></div></div>
           {preview.unrated.length > 0 && <div className={s.warn}>{preview.unrated.length} DTDC shipment(s) could not be priced and are excluded from this invoice.</div>}
           <label style={{ display: 'flex', alignItems: 'center', gap: 9, margin: '12px 0', fontSize: 13, fontWeight: 600 }}>
@@ -914,7 +913,7 @@ function NewInvoiceTab({ clients, ratedCount, onCreated, onError, onGoRates }) {
             <div><span>ODA + RS + Misc</span><span>{inr(t.otherCharges)}</span></div>
             <div><span>Fuel surcharge</span><span>{inr(t.fuelSurcharge)}</span></div>
             <div><span>Taxable value</span><span>{inr(t.taxableValue)}</span></div>
-            {preview.supplyType === 'intra' ? <><div><span>CGST ({preview.gstRate / 2}%)</span><span>{inr(t.cgst)}</span></div><div><span>SGST ({preview.gstRate / 2}%)</span><span>{inr(t.sgst)}</span></div></> : <div><span>IGST ({preview.gstRate}%)</span><span>{inr(t.igst)}</span></div>}
+            <div><span>CGST ({preview.gstRate / 2}%)</span><span>{inr(t.cgst)}</span></div><div><span>SGST ({preview.gstRate / 2}%)</span><span>{inr(t.sgst)}</span></div>
             <div><span>Round off</span><span>{inr(t.roundOff)}</span></div><div className={s.grand}><span>Grand total</span><span>₹ {inr(t.total)}</span></div>
           </div>
           <div className={s.actions}><button className={s.primary} disabled={Boolean(busy) || !preview.lines.length} onClick={create}>{busy === 'create' ? 'Creating…' : `Create invoice (${preview.lines.length} consignments)`}</button></div>

@@ -199,10 +199,10 @@ export function priceShipments(shipments, card, settings) {
 }
 
 /* ---------------------------------------------------------
-   TOTALS: freight + fuel surcharge + GST (CGST+SGST or IGST)
+   TOTALS: freight + fuel surcharge + GST (CGST + SGST)
    --------------------------------------------------------- */
 
-export function computeTotals(lines, { fuelPct = 30, gstRate, sameState }) {
+export function computeTotals(lines, { fuelPct = 30, gstRate }) {
   const freight = lines.reduce((sum, l) => sum + Number(l.freightPaise || 0), 0);
   const otherCharges = lines.reduce((sum, l) => sum + Number(l.odaPaise || 0) + Number(l.riskPaise || 0) + Number(l.miscPaise || 0), 0);
 
@@ -222,16 +222,9 @@ export function computeTotals(lines, { fuelPct = 30, gstRate, sameState }) {
   const taxable = freight + otherCharges + fuel;
   const gstTotal = Math.round((taxable * Number(gstRate || 0)) / 100);
 
-  let cgst = 0;
-  let sgst = 0;
-  let igst = 0;
-
-  if (sameState) {
-    cgst = Math.floor(gstTotal / 2);
-    sgst = gstTotal - cgst;
-  } else {
-    igst = gstTotal;
-  }
+  const cgst = Math.floor(gstTotal / 2);
+  const sgst = gstTotal - cgst;
+  const igst = 0;
 
   const gross = taxable + gstTotal;
   const rounded = Math.round(gross / 100) * 100;
@@ -247,13 +240,6 @@ export function computeTotals(lines, { fuelPct = 30, gstRate, sameState }) {
     roundOff: rounded - gross,
     total: rounded,
   };
-}
-
-export function isSameState(a, b) {
-  const x = normalize(a);
-  const y = normalize(b);
-
-  return Boolean(x) && x === y;
 }
 
 /* ---------------------------------------------------------

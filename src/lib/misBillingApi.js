@@ -2,7 +2,6 @@ import { apiError, isUuid } from './misApi';
 import {
   computeTotals,
   fromPaise,
-  isSameState,
   priceShipments,
   classifyZone,
 } from './misBilling';
@@ -44,7 +43,7 @@ export const DEFAULT_SETTINGS = {
   origin_pincode: '',
   metro_cities:
     'DELHI,MUMBAI,KOLKATA,CHENNAI,BANGALORE,BENGALURU,HYDERABAD,AHMEDABAD,PUNE',
-  invoice_prefix: 'INV',
+  invoice_prefix: 'AN',
   sac_code: '996812',
   gst_rate: 18,
   bank_details: '',
@@ -193,13 +192,6 @@ export async function buildInvoiceDraft(
     );
   }
 
-  if (!card.billing_state.trim()) {
-    throw apiError(
-      400,
-      `Add the billing state on ${client.name}'s rate card (it decides CGST/SGST or IGST).`
-    );
-  }
-
   const inRange = await fetchRangeShipments(
     supabase,
     workspaceId,
@@ -323,12 +315,9 @@ export async function buildInvoiceDraft(
 
   if (unmappedError) throw unmappedError;
 
-  const sameState = isSameState(card.billing_state, settings.state);
-
   const totals = computeTotals(lines, {
     fuelPct: pricingCard.fuelPct,
     gstRate: settings.gst_rate,
-    sameState,
   });
 
   return {
@@ -340,7 +329,6 @@ export async function buildInvoiceDraft(
     lines,
     unrated,
     totals,
-    sameState,
     counts: {
       inRange: inRange.length,
       alreadyBilled: billed.size,
@@ -486,21 +474,27 @@ export function toInvoiceSummary(row) {
 }
 
 export function toInvoiceDetail(row, lines) {
+  const legacyIgstPaise = Math.round(Number(row.igst || 0) * 100);
+  const legacyCgstPaise = Math.floor(legacyIgstPaise / 2);
+  const intra = row.supply_type === 'intra';
+
   return {
     ...toInvoiceSummary(row),
     seller: row.seller,
     billTo: row.bill_to,
     terms: row.terms,
-    supplyType: row.supply_type,
+    supplyType: 'intra',
     freightTotal: Number(row.freight_total),
     otherChargesTotal: Number(row.other_charges_total || 0),
     fuelSurchargePct: Number(row.fuel_surcharge_pct),
     fuelSurcharge: Number(row.fuel_surcharge),
     taxableValue: Number(row.taxable_value),
     gstRate: Number(row.gst_rate),
-    cgst: Number(row.cgst),
-    sgst: Number(row.sgst),
-    igst: Number(row.igst),
+    cgst: intra ? Number(row.cgst) : legacyCgstPaise / 100,
+    sgst: intra
+      ? Number(row.sgst)
+      : (legacyIgstPaise - legacyCgstPaise) / 100,
+    igst: 0,
     roundOff: Number(row.round_off),
     cancelledAt: row.cancelled_at,
     lines: lines.map((line) => ({

@@ -95,12 +95,8 @@ async function sendExcel(res, invoice) {
     ['ODA + RS + Misc', invoice.otherChargesTotal],
     [`Fuel surcharge (${invoice.fuelSurchargePct}%)`, invoice.fuelSurcharge],
     ['Taxable value', invoice.taxableValue],
-    ...(invoice.supplyType === 'intra'
-      ? [
-          [`CGST (${invoice.gstRate / 2}%)`, invoice.cgst],
-          [`SGST (${invoice.gstRate / 2}%)`, invoice.sgst],
-        ]
-      : [[`IGST (${invoice.gstRate}%)`, invoice.igst]]),
+    [`CGST (${invoice.gstRate / 2}%)`, invoice.cgst],
+    [`SGST (${invoice.gstRate / 2}%)`, invoice.sgst],
     ['Round off', invoice.roundOff],
     ['Invoice total', invoice.total],
   ];

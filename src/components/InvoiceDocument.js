@@ -44,7 +44,6 @@ function Rule({ ch }) {
 export default function InvoiceDocument({ invoice }) {
   const { seller, billTo, lines } = invoice;
   const terms = invoice.terms || {};
-  const intra = invoice.supplyType === 'intra';
   const rate = num(invoice.gstRate);
 
   const lineTotal = (l) =>
@@ -193,16 +192,8 @@ export default function InvoiceDocument({ invoice }) {
         <span>Fuel</span><span>{money(invoice.fuelSurcharge)}</span>
         <span>Taxable Value</span><span>{money(invoice.taxableValue)}</span>
         <span /><span>----------</span>
-        {intra ? (
-          <>
-            <span>SGST({(rate / 2).toFixed(2)}%)</span><span>{money(invoice.sgst)}</span>
-            <span>CGST({(rate / 2).toFixed(2)}%)</span><span>{money(invoice.cgst)}</span>
-          </>
-        ) : (
-          <>
-            <span>IGST({rate.toFixed(2)}%)</span><span>{money(invoice.igst)}</span>
-          </>
-        )}
+        <span>CGST({(rate / 2).toFixed(2)}%)</span><span>{money(invoice.cgst)}</span>
+        <span>SGST({(rate / 2).toFixed(2)}%)</span><span>{money(invoice.sgst)}</span>
         {num(invoice.roundOff) !== 0 && (
           <>
             <span>Round Off</span><span>{money(invoice.roundOff)}</span>

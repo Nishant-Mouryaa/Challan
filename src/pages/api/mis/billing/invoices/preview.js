@@ -24,7 +24,6 @@ export default withMisWorkspace(
 
     return res.status(200).json({
       client: draft.client,
-      supplyType: draft.sameState ? 'intra' : 'inter',
       fuelSurchargePct: draft.fuelPct,
       gstRate: Number(draft.settings.gst_rate),
       pricing: {
