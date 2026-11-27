@@ -3,8 +3,15 @@ import Head from 'next/head';
 
 import MainLayout from '../components/Layout/MainLayout';
 import { authenticatedFetch } from '../lib/supabaseClient';
-import { ZONES, classifyZone, computeFreightPaise } from '../lib/misBilling';
-import { convertAmountToWords } from '../utils/amountInWords';
+import InvoiceDocument from '../components/InvoiceDocument';
+import { ZONES, classifyZone } from '../lib/misBilling';
+import {
+  BRUKER_TEMPLATE,
+  DEFAULT_SERIES_PRODUCTS,
+  PRODUCTS,
+  SERIES_LABELS,
+  priceFreight,
+} from '../lib/misRatePlans';
 
 import s from '../styles/misBilling.module.css';
 
@@ -92,9 +99,9 @@ const emptyCard = () => ({
   billingState: '',
   gstin: '',
   fuelSurchargePct: 0,
-  slabKg: 0.5,
   minCharge: 0,
-  rates: {},
+  products: {},
+  seriesProducts: {},
 });
 
 const TABS = [
@@ -157,9 +164,7 @@ export default function MisBillingPage() {
   };
 
   const profileReady = Boolean(profile.businessName && profile.state);
-  const ratedCount = clients.filter(
-    (c) => c.card && Object.keys(c.card.rates || {}).length
-  ).length;
+  const ratedCount = clients.filter((c) => isRated(c.card)).length;
 
   return (
     <MainLayout>
@@ -372,28 +377,54 @@ function ProfileTab({ profile, onSaved, onError }) {
    RATE CARDS
    ========================================================= */
 
+const clone = (value) => JSON.parse(JSON.stringify(value));
+
+const isRated = (card) =>
+  Boolean(card) &&
+  Object.values(card.products || {}).some(
+    (plan) => Object.keys(plan?.rates || {}).length
+  );
+
 function RateCardsTab({ clients, onSaved, onError }) {
   const [selectedId, setSelectedId] = useState('');
   const [form, setForm] = useState(emptyCard());
+  const [productKey, setProductKey] = useState('doc_normal');
   const [busy, setBusy] = useState(false);
 
   const selected = clients.find((c) => c.id === selectedId);
+  const def = PRODUCTS[productKey];
+  const plan = form.products?.[productKey] || {};
+  const isSlab = def.method === 'slab';
 
   const choose = (client) => {
     setSelectedId(client.id);
-    setForm({ ...emptyCard(), ...(client.card || {}) });
+    setForm({ ...emptyCard(), ...clone(client.card || {}) });
   };
 
   const set = (key) => (event) =>
     setForm((f) => ({ ...f, [key]: event.target.value }));
 
-  const setRate = (zone, field) => (event) =>
+  const updatePlan = (change) =>
     setForm((f) => ({
       ...f,
-      rates: {
-        ...f.rates,
-        [zone]: { ...(f.rates?.[zone] || {}), [field]: event.target.value },
+      products: {
+        ...f.products,
+        [productKey]: { ...(f.products?.[productKey] || {}), ...change },
       },
+    }));
+
+  const setRate = (zone, field) => (event) =>
+    updatePlan({
+      rates: {
+        ...(plan.rates || {}),
+        [zone]: { ...(plan.rates?.[zone] || {}), [field]: event.target.value },
+      },
+    });
+
+  const setSeries = (letter) => (event) =>
+    setForm((f) => ({
+      ...f,
+      seriesProducts: { ...f.seriesProducts, [letter]: event.target.value },
     }));
 
   const copyFrom = (sourceId) => {
@@ -402,12 +433,20 @@ function RateCardsTab({ clients, onSaved, onError }) {
     if (source?.card) {
       setForm((f) => ({
         ...f,
-        slabKg: source.card.slabKg,
+        products: clone(source.card.products || {}),
+        seriesProducts: clone(source.card.seriesProducts || {}),
+        fuelSurchargePct: source.card.fuelSurchargePct,
         minCharge: source.card.minCharge,
-        rates: JSON.parse(JSON.stringify(source.card.rates || {})),
       }));
     }
   };
+
+  const useBrukerTemplate = () =>
+    setForm((f) => ({
+      ...f,
+      products: clone(BRUKER_TEMPLATE.products),
+      fuelSurchargePct: BRUKER_TEMPLATE.fuelSurchargePct,
+    }));
 
   const save = async (event) => {
     event.preventDefault();
@@ -420,7 +459,7 @@ function RateCardsTab({ clients, onSaved, onError }) {
       );
 
       onSaved(selectedId, result.card);
-      setForm({ ...emptyCard(), ...result.card });
+      setForm({ ...emptyCard(), ...clone(result.card) });
     } catch (e) {
       onError(e);
     } finally {
@@ -444,7 +483,7 @@ function RateCardsTab({ clients, onSaved, onError }) {
     <div className={s.split}>
       <div className={s.clientList} role="listbox" aria-label="Clients">
         {clients.map((client) => {
-          const rated = client.card && Object.keys(client.card.rates || {}).length;
+          const rated = isRated(client.card);
 
           return (
             <button
@@ -474,9 +513,29 @@ function RateCardsTab({ clients, onSaved, onError }) {
           <section className={s.card}>
             <h2>{selected.name}</h2>
             <p className={s.hint}>
-              Freight = first-slab rate + extra-slab rate for each further slab of weight.
-              Leave a zone blank if you don&apos;t serve it for this client; those
-              consignments will be listed as unrated instead of billed.
+              Each client can have several products. Fill only the ones in their contract.
+              A blank zone means you don&apos;t serve it for that product, so those
+              consignments are listed as unrated instead of billed.
+            </p>
+
+            <nav className={s.tabs} aria-label="Products">
+              {Object.entries(PRODUCTS).map(([key, product]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`${s.tab} ${key === productKey ? s.tabActive : ''}`}
+                  onClick={() => setProductKey(key)}
+                >
+                  {product.label}
+                  {Object.keys(form.products?.[key]?.rates || {}).length ? ' ●' : ''}
+                </button>
+              ))}
+            </nav>
+
+            <p className={s.hint}>
+              {isSlab
+                ? 'Documents are billed by slab. Weight rounds up to the next slab, so with 0.5 kg slabs 3.2 kg bills as 3.5 kg.'
+                : 'Cargo is billed per kg. Weight rounds up to the next whole kg (14.3 kg and 14.5 kg both bill as 15 kg) and never below the minimum chargeable weight.'}
             </p>
 
             <div className={s.tableWrap}>
@@ -484,15 +543,21 @@ function RateCardsTab({ clients, onSaved, onError }) {
                 <thead>
                   <tr>
                     <th>Zone</th>
-                    <th className={s.num}>First slab (₹)</th>
-                    <th className={s.num}>Each extra slab (₹)</th>
+                    {isSlab ? (
+                      <>
+                        <th className={s.num}>First slab (₹)</th>
+                        <th className={s.num}>Each extra slab (₹)</th>
+                      </>
+                    ) : (
+                      <th className={s.num}>Rate per kg (₹)</th>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
                   {ZONES.map(({ key, label }) => (
                     <tr key={key}>
                       <td>{label}</td>
-                      {['first', 'extra'].map((field) => (
+                      {(isSlab ? ['first', 'extra'] : ['perKg']).map((field) => (
                         <td key={field} className={s.num}>
                           <input
                             className={`${s.rateInput} ${s.field}`}
@@ -500,8 +565,8 @@ function RateCardsTab({ clients, onSaved, onError }) {
                             type="number"
                             min="0"
                             step="0.01"
-                            aria-label={`${label} ${field}`}
-                            value={form.rates?.[key]?.[field] ?? ''}
+                            aria-label={`${def.label} ${label} ${field}`}
+                            value={plan.rates?.[key]?.[field] ?? ''}
                             onChange={setRate(key, field)}
                           />
                         </td>
@@ -513,15 +578,64 @@ function RateCardsTab({ clients, onSaved, onError }) {
             </div>
 
             <div className={s.grid} style={{ marginTop: 18 }}>
+              {isSlab ? (
+                <label className={s.field}>
+                  Slab size (kg)
+                  <input
+                    type="number"
+                    min="0.001"
+                    step="0.001"
+                    value={plan.slabKg ?? def.slabKg}
+                    onChange={(e) => updatePlan({ slabKg: e.target.value })}
+                  />
+                </label>
+              ) : (
+                <label className={s.field}>
+                  Minimum chargeable weight (kg)
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.001"
+                    value={plan.minKg ?? def.minKg}
+                    onChange={(e) => updatePlan({ minKg: e.target.value })}
+                  />
+                </label>
+              )}
+            </div>
+          </section>
+
+          <section className={s.card}>
+            <h2>Series and charges</h2>
+            <p className={s.hint}>
+              The first letter of a consignment number decides which product it is billed
+              under. You can still change the product on any line before creating the invoice.
+            </p>
+            <div className={s.grid}>
+              {Object.entries(SERIES_LABELS).map(([letter, label]) => (
+                <label key={letter} className={s.field}>
+                  {label}
+                  <select
+                    value={form.seriesProducts?.[letter] || DEFAULT_SERIES_PRODUCTS[letter]}
+                    onChange={setSeries(letter)}
+                  >
+                    {Object.entries(PRODUCTS).map(([key, product]) => (
+                      <option key={key} value={key}>{product.label}</option>
+                    ))}
+                  </select>
+                </label>
+              ))}
               <label className={s.field}>
-                Slab size (kg)
-                <input type="number" min="0.001" step="0.001" value={form.slabKg} onChange={set('slabKg')} />
+                Fuel surcharge (%)
+                <input type="number" min="0" max="100" step="0.01" value={form.fuelSurchargePct ?? 0} onChange={set('fuelSurchargePct')} />
               </label>
               <label className={s.field}>
                 Minimum charge per consignment (₹)
-                <input type="number" min="0" step="0.01" value={form.minCharge} onChange={set('minCharge')} />
+                <input type="number" min="0" step="0.01" value={form.minCharge ?? 0} onChange={set('minCharge')} />
               </label>
             </div>
+            <p className={s.hint} style={{ marginTop: 10 }}>
+              Leave fuel surcharge at 0 to use 30%.
+            </p>
           </section>
 
           <section className={s.card}>
@@ -556,6 +670,10 @@ function RateCardsTab({ clients, onSaved, onError }) {
           <div className={s.actions}>
             <button className={s.primary} disabled={busy}>
               {busy ? 'Saving…' : 'Save rate card'}
+            </button>
+
+            <button type="button" className={s.secondary} onClick={useBrukerTemplate}>
+              Fill with Bruker contract rates
             </button>
 
             <label className={s.field} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -594,17 +712,17 @@ function NewInvoiceTab({ clients, ratedCount, onCreated, onError, onGoRates }) {
   const [manual, setManual] = useState({
     courierProvider: 'Blue Dart', consignmentNo: '', bookingDate: defaults.from,
     recipientName: '', destinationCity: '', destinationState: '',
-    destinationPincode: '', weightKg: '', referenceNo: '',
+    destinationPincode: '', weightKg: '', referenceNo: '', product: '',
   });
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState('');
 
-  const ratedClients = clients.filter((c) => c.card && Object.keys(c.card.rates || {}).length);
+  const ratedClients = clients.filter((c) => isRated(c.card));
 
   const calculateTotals = (lines, source) => {
     const freight = lines.reduce((sum, line) => sum + Number(line.freight || 0), 0);
     const other = lines.reduce((sum, line) => sum + Number(line.oda || 0) + Number(line.riskSurcharge || 0) + Number(line.misc || 0), 0);
-    const fuel = lines.reduce((sum, line) => sum + (line.fuelApplicable ? Math.round(Number(line.freight || 0) * 100 * 0.30) / 100 : 0), 0);
+    const fuel = lines.reduce((sum, line) => sum + (line.fuelApplicable ? Math.round(Number(line.freight || 0) * 100 * (Number(line.fuelPct ?? 30) / 100)) / 100 : 0), 0);
     const taxable = freight + other + fuel;
     const gstRate = Number(source.gstRate || 0);
     const gst = Math.round(taxable * gstRate) / 100;
@@ -623,13 +741,18 @@ function NewInvoiceTab({ clients, ratedCount, onCreated, onError, onGoRates }) {
         if (line.lineKey !== lineKey) return line;
         const updated = { ...line, [field]: field === 'fuelApplicable' ? Boolean(value) : value };
         if (field === 'freight') updated.freightOverride = true;
-        if (['weightKg', 'destinationCity', 'destinationState', 'destinationPincode'].includes(field) && !line.freightOverride) {
+        if (['weightKg', 'destinationCity', 'destinationState', 'destinationPincode', 'product'].includes(field) && !line.freightOverride) {
           const zone = classifyZone(
             { city: updated.destinationCity, state: updated.destinationState, pincode: updated.destinationPincode },
             { city: current.pricing.originCity, state: current.pricing.originState, pincode: current.pricing.originPincode },
             current.pricing.metroCities
           );
-          const paise = computeFreightPaise(updated.weightKg, current.pricing.rates?.[zone], { slab_kg: current.pricing.slabKg, min_charge: current.pricing.minCharge });
+          const { freightPaise: paise } = priceFreight(
+            current.pricing.card,
+            { product: updated.product, consignmentNo: updated.consignmentNo },
+            zone,
+            updated.weightKg
+          );
           if (paise !== null) updated.freight = paise / 100;
           updated.zone = zone;
         }
@@ -713,6 +836,12 @@ function NewInvoiceTab({ clients, ratedCount, onCreated, onError, onGoRates }) {
             {field('Destination PIN', manual.destinationPincode, (v) => setManual({ ...manual, destinationPincode: v }))}
             {field('Weight (kg)', manual.weightKg, (v) => setManual({ ...manual, weightKg: v }), 'number', '0.001')}
             {field('Reference number', manual.referenceNo, (v) => setManual({ ...manual, referenceNo: v }))}
+            <label className={s.field}>Rate as
+              <select value={manual.product} onChange={(e) => setManual({ ...manual, product: e.target.value })}>
+                <option value="">Card default</option>
+                {Object.entries(PRODUCTS).map(([key, product]) => <option key={key} value={key}>{product.label}</option>)}
+              </select>
+            </label>
           </div>
           <div className={s.actions}><button className={s.secondary} type="submit">Add consignment to draft</button><span className={s.hint}>{manualLines.length} external consignment(s) queued</span></div>
         </form>
@@ -733,7 +862,7 @@ function NewInvoiceTab({ clients, ratedCount, onCreated, onError, onGoRates }) {
       {preview && (
         <section className={s.card}>
           <h2>{preview.client.name}</h2>
-          <p className={s.hint}>{shortDate(from)} to {shortDate(to)} · {preview.supplyType === 'intra' ? 'CGST + SGST' : 'IGST'} · Fuel surcharge 30% (select per consignment) · GST {preview.gstRate}%</p>
+          <p className={s.hint}>{shortDate(from)} to {shortDate(to)} · {preview.supplyType === 'intra' ? 'CGST + SGST' : 'IGST'} · Fuel surcharge {preview.fuelSurchargePct}% (select per consignment) · GST {preview.gstRate}%</p>
           <div className={s.stats}><div className={s.stat}><strong>{preview.lines.length}</strong><span>Consignments</span></div><div className={s.stat}><strong>{preview.counts.alreadyBilled}</strong><span>Already billed</span></div><div className={s.stat}><strong>{preview.counts.unrated}</strong><span>Unable to price</span></div><div className={s.stat}><strong>{preview.counts.unmapped}</strong><span>Unmapped DTDC</span></div></div>
           {preview.unrated.length > 0 && <div className={s.warn}>{preview.unrated.length} DTDC shipment(s) could not be priced and are excluded from this invoice.</div>}
           <label style={{ display: 'flex', alignItems: 'center', gap: 9, margin: '12px 0', fontSize: 13, fontWeight: 600 }}>
@@ -748,16 +877,21 @@ function NewInvoiceTab({ clients, ratedCount, onCreated, onError, onGoRates }) {
                 });
               }}
             />
-            Charge this client 30% fuel surcharge on all consignments in this invoice
+            Charge this client {preview.fuelSurchargePct}% fuel surcharge on all consignments in this invoice
           </label>
           <div className={s.tableWrap}>
             <table className={s.table}>
-              <thead><tr><th>#</th><th>Consignment</th><th>Provider</th><th>Date</th><th>Recipient</th><th>Destination</th><th>State</th><th>PIN</th><th>Weight</th><th>Freight</th><th>Reference no.</th><th>ODA</th><th>RS</th><th>Misc</th><th>Fuel 30%</th></tr></thead>
+              <thead><tr><th>#</th><th>Consignment</th><th>Provider</th><th>Product</th><th>Date</th><th>Recipient</th><th>Destination</th><th>State</th><th>PIN</th><th>Weight</th><th>Freight</th><th>Reference no.</th><th>ODA</th><th>RS</th><th>Misc</th><th>Fuel {preview.fuelSurchargePct}%</th></tr></thead>
               <tbody>{preview.lines.map((line, i) => (
                 <tr key={line.lineKey}>
                   <td>{i + 1}</td>
                   <td><input aria-label="Consignment number" value={line.consignmentNo} onChange={(e) => updateLine(line.lineKey, 'consignmentNo', e.target.value)} /></td>
                   <td><input aria-label="Courier provider" value={line.courierProvider || 'DTDC'} onChange={(e) => updateLine(line.lineKey, 'courierProvider', e.target.value)} /></td>
+                  <td>
+                    <select aria-label="Rate product" value={line.product || ''} onChange={(e) => updateLine(line.lineKey, 'product', e.target.value)}>
+                      {Object.entries(PRODUCTS).map(([key, product]) => <option key={key} value={key}>{product.label}</option>)}
+                    </select>
+                  </td>
                   <td><input type="date" aria-label="Booking date" value={line.bookingDate || ''} onChange={(e) => updateLine(line.lineKey, 'bookingDate', e.target.value)} /></td>
                   <td><input aria-label="Recipient" value={line.recipientName || ''} onChange={(e) => updateLine(line.lineKey, 'recipientName', e.target.value)} /></td>
                   <td><input aria-label="Destination city" value={line.destinationCity || ''} onChange={(e) => updateLine(line.lineKey, 'destinationCity', e.target.value)} /></td>
@@ -954,8 +1088,6 @@ function InvoiceView({ id, onBack, onError, onNotice }) {
 
   if (!invoice) return <p className={s.hint}>Loading invoice…</p>;
 
-  const intra = invoice.supplyType === 'intra';
-
   return (
     <>
       <div className={s.actions} style={{ marginTop: 0, marginBottom: 16 }}>
@@ -971,116 +1103,7 @@ function InvoiceView({ id, onBack, onError, onNotice }) {
         )}
       </div>
 
-      <article className={s.invoice} data-print-area>
-        {invoice.status === 'cancelled' && <div className={s.cancelledStamp}>CANCELLED</div>}
-
-        <header className={s.legacyHeader}>
-          <div className={s.dotRule} />
-          <h1>{invoice.seller.name}</h1>
-          <strong>Authorised Franchisee of : DTDC Express Ltd.</strong>
-          <p>{invoice.seller.address}</p>
-          <p>{[invoice.seller.city, invoice.seller.state, invoice.seller.pincode].filter(Boolean).join(' ')}</p>
-          {invoice.seller.phone && <p>Phone : {invoice.seller.phone}</p>}
-          {invoice.seller.email && <p>E-Mail : {invoice.seller.email}</p>}
-          <div className={s.dashRule} />
-          <h2>TAX INVOICE</h2>
-        </header>
-
-        <section className={s.legacyMeta}>
-          <div>
-            <p>GST NO. <b>: {invoice.seller.gstin || ''}</b></p>
-            <p>Invoice No <b>: {invoice.invoiceNo}</b></p>
-            <p>Invoice Date <b>: {shortDate(invoice.invoiceDate)}</b></p>
-            <p>SAC Code <b>: {invoice.terms?.sacCode || ''}</b></p>
-          </div>
-          <div>
-            <p>Page : 1</p>
-            <p>Period From : {shortDate(invoice.periodFrom)}</p>
-            <p>Period To : {shortDate(invoice.periodTo)}</p>
-          </div>
-        </section>
-
-        <div className={s.dashRule} />
-        <section className={s.legacyBillTo}>
-          <div className={s.clientCode}>Code : {invoice.billTo.clientCode || ''}</div>
-          <div>To : &nbsp; <strong>{invoice.billTo.name}</strong></div>
-          {invoice.billTo.address && <div className={s.clientAddress}>{invoice.billTo.address}</div>}
-          {invoice.billTo.state && <div className={s.clientAddress}> {invoice.billTo.state}</div>}
-          {invoice.billTo.gstin && <div>GST Number : {invoice.billTo.gstin}</div>}
-        </section>
-
-        <div className={s.dashRule} />
-        <div className={s.legacyTableWrap}>
-          <table className={s.legacyTable}>
-            <thead>
-              <tr>
-                <th>Sl</th>
-                <th>Consignment<br/>Number</th>
-                <th>Booking<br/>Date</th>
-                <th>Destination<br/>City</th>
-                <th className={s.legacyNum}>Weight<br/>Kgs/Gm</th>
-                <th className={s.legacyNum}>Freight<br/>Charges</th>
-                <th className={s.legacyNum}>ODA+RS<br/>+Misc<br/>Charges</th>
-                <th className={s.legacyNum}>Total</th>
-                <th>RefNo</th>
-              </tr>
-            </thead>
-            <tbody>
-              {invoice.lines.map((line) => (
-                <tr key={line.lineNo}>
-                  <td>{line.lineNo}</td>
-                  <td>{line.consignmentNo}</td>
-                  <td>{shortDate(line.bookingDate)}</td>
-                  <td>{line.destinationCity}</td>
-                  <td className={s.legacyNum}>{Number(line.weightKg).toFixed(3)}</td>
-                  <td className={s.legacyNum}>{inr(line.freight)}</td>
-                  <td className={s.legacyNum}>{inr(line.oda + line.riskSurcharge + line.misc)}</td>
-                  <td className={s.legacyNum}>{inr(line.freight + line.oda + line.riskSurcharge + line.misc)}</td>
-                  <td>{line.referenceNo || ''}</td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td colSpan="4" className={s.legacyNum}>Total</td>
-                <td className={s.legacyNum}>{invoice.lines.reduce((sum, line) => sum + Number(line.weightKg || 0), 0).toFixed(3)}</td>
-                <td className={s.legacyNum}>{inr(invoice.freightTotal)}</td>
-                <td className={s.legacyNum}>{inr(invoice.otherChargesTotal)}</td>
-                <td className={s.legacyNum}>{inr(invoice.freightTotal + invoice.otherChargesTotal)}</td>
-                <td />
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-        <div className={s.dashRule} />
-
-        <section className={s.legacyTotals}>
-          <div><span>TOTAL</span><span>{inr(invoice.freightTotal + invoice.otherChargesTotal)}</span></div>
-          <div><span>Fuel</span><span>{inr(invoice.fuelSurcharge)}</span></div>
-          <div><span>Taxable Value</span><span>{inr(invoice.taxableValue)}</span></div>
-          {intra ? (
-            <>
-              <div><span>SGST ({invoice.gstRate / 2}%)</span><span>{inr(invoice.sgst)}</span></div>
-              <div><span>CGST ({invoice.gstRate / 2}%)</span><span>{inr(invoice.cgst)}</span></div>
-            </>
-          ) : <div><span>IGST ({invoice.gstRate}%)</span><span>{inr(invoice.igst)}</span></div>}
-          {invoice.roundOff !== 0 && <div><span>Round Off</span><span>{inr(invoice.roundOff)}</span></div>}
-          <div className={s.legacyGrand}><span>GRAND TOTAL</span><span>{inr(invoice.total)}</span></div>
-        </section>
-
-        <p className={s.legacyWords}>IN WORDS Rs. {convertAmountToWords(invoice.total)} only</p>
-        <div className={s.dashRule} />
-        <div className={s.legacyCheque}>{invoice.terms?.chequeInstruction || 'NOTE: PLEASE ISSUE CHEQUE IN FAVOUR OF ARYAN EXPRESS SERVICE'}</div>
-        <div className={s.legacySignature}>
-          <div><strong>Checked By</strong><br/>{invoice.terms?.checkedBy || 'E. & O.E.'}</div>
-          <div className={s.signatory}>For {invoice.seller.name}<br/><br/><br/>Authorised Signatory</div>
-        </div>
-        <div className={s.legacyBottom}>
-          <span>PAN No: {invoice.seller.gstin ? invoice.seller.gstin.slice(2, 12) : ''}</span>
-          <span>Place of Supply: {invoice.billTo.state || ''}</span>
-        </div>
-        <div className={s.dotRule} />
-      </article>
+      <InvoiceDocument invoice={invoice} />
     </>
   );
 }

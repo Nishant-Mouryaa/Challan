@@ -4,6 +4,7 @@ import {
   optionalDate,
   positiveInteger,
   queryString,
+  requireObject,
   requireUuid,
   withMisWorkspace,
 } from '../../../../lib/misApi';
@@ -49,8 +50,72 @@ const SHIPMENT_COLUMNS = [
 ].join(', ');
 
 export default withMisWorkspace(
-  ['GET'],
-  async (req, res, { workspaceId, supabase }) => {
+  ['GET', 'POST'],
+  async (req, res, { access, workspaceId, supabase }) => {
+    if (req.method === 'POST') {
+      const body = requireObject(req.body);
+
+      if (!Array.isArray(body.shipmentIds) || body.shipmentIds.length < 1) {
+        throw apiError(400, 'Choose at least one consignment.');
+      }
+
+      if (body.shipmentIds.length > 200) {
+        throw apiError(400, 'A maximum of 200 consignments can be reassigned at once.');
+      }
+
+      const shipmentIds = [
+        ...new Set(
+          body.shipmentIds.map((id) =>
+            requireUuid(id, 'Consignment')
+          )
+        ),
+      ];
+
+      const clientId = requireUuid(body.clientId, 'Destination client');
+      const reason = typeof body.reason === 'string'
+        ? body.reason.trim()
+        : '';
+
+      if (reason.length < 3 || reason.length > 500) {
+        throw apiError(400, 'Enter a correction reason between 3 and 500 characters.');
+      }
+
+      if (typeof body.updateAlias !== 'boolean') {
+        throw apiError(400, 'Choose whether to update the customer mapping.');
+      }
+
+      const { data, error } = await supabase.rpc(
+        'reassign_mis_shipments',
+        {
+          p_workspace_id: workspaceId,
+          p_shipment_ids: shipmentIds,
+          p_client_id: clientId,
+          p_reason: reason,
+          p_performed_by: access.user.id,
+          p_update_alias: body.updateAlias,
+        }
+      );
+
+      if (error) {
+        if (error.message?.includes('issued invoice')) {
+          throw apiError(409, error.message);
+        }
+        if (
+          error.message?.includes('not found') ||
+          error.message?.includes('required') ||
+          error.message?.includes('Choose') ||
+          error.message?.includes('correction reason')
+        ) {
+          throw apiError(400, error.message);
+        }
+        throw error;
+      }
+
+      return res.status(200).json({
+        reassignment: data,
+      });
+    }
+
     const clientId = queryString(
       req.query.clientId,
       'Client ID'

@@ -70,6 +70,14 @@ export default function MisReportPanel({
   const [copying, setCopying] = useState(false);
   const [copyError, setCopyError] = useState('');
   const [copyNotice, setCopyNotice] = useState('');
+  const [selectedShipmentIds, setSelectedShipmentIds] = useState([]);
+  const [reassignmentOpen, setReassignmentOpen] = useState(false);
+  const [destinationClientId, setDestinationClientId] = useState('');
+  const [reassignmentReason, setReassignmentReason] = useState('');
+  const [updateAlias, setUpdateAlias] = useState(true);
+  const [reassigning, setReassigning] = useState(false);
+  const [reassignmentError, setReassignmentError] = useState('');
+  const [reassignmentNotice, setReassignmentNotice] = useState('');
 
   // The submitted filters are kept separate from editable inputs.
   const [query, setQuery] = useState(null);
@@ -367,6 +375,98 @@ export default function MisReportPanel({
     }
   }
 
+  function toggleShipmentSelection(shipmentId) {
+    setSelectedShipmentIds((previous) =>
+      previous.includes(shipmentId)
+        ? previous.filter((id) => id !== shipmentId)
+        : [...previous, shipmentId]
+    );
+  }
+
+  function toggleCurrentPage() {
+    const ids = (report?.shipments || []).map(
+      (shipment) => shipment.id
+    );
+    const allSelected =
+      ids.length > 0 &&
+      ids.every((id) => selectedShipmentIds.includes(id));
+
+    setSelectedShipmentIds((previous) => {
+      if (allSelected) {
+        return previous.filter((id) => !ids.includes(id));
+      }
+
+      return [...new Set([...previous, ...ids])];
+    });
+  }
+
+  function openReassignment() {
+    setReassignmentError('');
+    setReassignmentNotice('');
+    setDestinationClientId('');
+    setReassignmentReason('');
+    setUpdateAlias(true);
+    setReassignmentOpen(true);
+  }
+
+  async function submitReassignment(event) {
+    event.preventDefault();
+
+    if (!selectedShipmentIds.length) {
+      setReassignmentError('Select at least one consignment.');
+      return;
+    }
+
+    if (!destinationClientId) {
+      setReassignmentError('Choose the destination customer.');
+      return;
+    }
+
+    if (reassignmentReason.trim().length < 3) {
+      setReassignmentError('Enter a correction reason of at least 3 characters.');
+      return;
+    }
+
+    setReassigning(true);
+    setReassignmentError('');
+
+    try {
+      const result = await requestJson('/api/mis/shipments', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          shipmentIds: selectedShipmentIds,
+          clientId: destinationClientId,
+          reason: reassignmentReason.trim(),
+          updateAlias,
+        }),
+      });
+
+      setReassignmentNotice(
+        `${result.reassignment.reassigned} consignment${result.reassignment.reassigned === 1 ? '' : 's'} reassigned.`
+      );
+      setSelectedShipmentIds([]);
+      setReassignmentOpen(false);
+      setReassignmentReason('');
+      setDestinationClientId('');
+
+      setLoading(true);
+      setReport(null);
+      setQuery((previous) => ({
+        ...previous,
+        page: previous.page,
+      }));
+    } catch (error) {
+      setReassignmentError(
+        error.message || 'The consignment could not be reassigned.'
+      );
+    } finally {
+      setReassigning(false);
+    }
+  }
+
   function handlePreview(event) {
     event.preventDefault();
 
@@ -374,6 +474,10 @@ export default function MisReportPanel({
     setDownloadNotice('');
     setCopyError('');
     setCopyNotice('');
+    setSelectedShipmentIds([]);
+    setReassignmentOpen(false);
+    setReassignmentError('');
+    setReassignmentNotice('');
     setValidationError('');
 
     if (!from || !to) {
@@ -420,6 +524,8 @@ export default function MisReportPanel({
     setReport(null);
     setRequestError('');
     setLoading(true);
+    setSelectedShipmentIds([]);
+    setReassignmentOpen(false);
 
     setQuery((previous) => ({
       ...previous,
@@ -449,6 +555,8 @@ export default function MisReportPanel({
     setReport(null);
     setRequestError('');
     setLoading(true);
+    setSelectedShipmentIds([]);
+    setReassignmentOpen(false);
     setQuery((previous) => ({
       ...previous,
       page: 1,
@@ -734,7 +842,114 @@ export default function MisReportPanel({
                   ? 'Copying numbers…'
                   : 'Copy consignment numbers'}
               </button>
+              <button
+                type="button"
+                className={s.secondary}
+                disabled={
+                  downloading ||
+                  copying ||
+                  reassigning ||
+                  loading ||
+                  selectedShipmentIds.length === 0
+                }
+                onClick={openReassignment}
+              >
+                Reassign selected ({selectedShipmentIds.length})
+              </button>
             </div>
+
+            {reassignmentOpen && (
+              <form
+                className={s.reassignmentPanel}
+                onSubmit={submitReassignment}
+              >
+                <div>
+                  <strong>
+                    Reassign {selectedShipmentIds.length} consignment
+                    {selectedShipmentIds.length === 1 ? '' : 's'}
+                  </strong>
+                  <p className={s.help}>
+                    Consignments on issued invoices cannot be reassigned.
+                  </p>
+                </div>
+
+                <label className={s.field}>
+                  <span>Destination customer</span>
+                  <select
+                    value={destinationClientId}
+                    disabled={reassigning}
+                    onChange={(event) =>
+                      setDestinationClientId(event.target.value)
+                    }
+                  >
+                    <option value="">Choose a customer</option>
+                    {clients.map((client) => (
+                      <option key={client.id} value={client.id}>
+                        {client.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className={s.field}>
+                  <span>Correction reason</span>
+                  <input
+                    type="text"
+                    value={reassignmentReason}
+                    maxLength={500}
+                    disabled={reassigning}
+                    placeholder="Example: Wrong customer code entered"
+                    onChange={(event) =>
+                      setReassignmentReason(event.target.value)
+                    }
+                  />
+                </label>
+
+                <label className={s.reassignmentAliasOption}>
+                  <input
+                    type="checkbox"
+                    checked={updateAlias}
+                    disabled={reassigning}
+                    onChange={(event) =>
+                      setUpdateAlias(event.target.checked)
+                    }
+                  />
+                  <span>
+                    Update the PUDO customer-name mapping so future imports use this customer
+                  </span>
+                </label>
+
+                {reassignmentError && (
+                  <div className={s.error} role="alert">
+                    {reassignmentError}
+                  </div>
+                )}
+
+                <div className={s.actions}>
+                  <button
+                    type="submit"
+                    className={s.primary}
+                    disabled={reassigning}
+                  >
+                    {reassigning ? 'Reassigning…' : 'Confirm reassignment'}
+                  </button>
+                  <button
+                    type="button"
+                    className={s.secondary}
+                    disabled={reassigning}
+                    onClick={() => setReassignmentOpen(false)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {reassignmentNotice && (
+              <div className={s.notice} role="status">
+                {reassignmentNotice}
+              </div>
+            )}
 
             <p className={s.help}>
               Results reflect the filters used for the last
@@ -775,6 +990,20 @@ export default function MisReportPanel({
 
                     <thead>
                       <tr>
+                        <th scope="col" className={s.selectionHeader}>
+                          <input
+                            type="checkbox"
+                            aria-label="Select all consignments on this page"
+                            checked={
+                              shipments.length > 0 &&
+                              shipments.every((shipment) =>
+                                selectedShipmentIds.includes(shipment.id)
+                              )
+                            }
+                            disabled={loading || reassigning}
+                            onChange={toggleCurrentPage}
+                          />
+                        </th>
                         {selectedColumns.map((column) => {
                           const isSorted =
                             query.sortBy === column.key;
@@ -821,6 +1050,17 @@ export default function MisReportPanel({
                     <tbody>
                       {shipments.map((shipment) => (
                         <tr key={shipment.id}>
+                          <td className={s.selectionCell}>
+                            <input
+                              type="checkbox"
+                              aria-label={`Select consignment ${shipment.consignmentNo}`}
+                              checked={selectedShipmentIds.includes(shipment.id)}
+                              disabled={reassigning}
+                              onChange={() =>
+                                toggleShipmentSelection(shipment.id)
+                              }
+                            />
+                          </td>
                           {selectedColumns.map((column) => {
                             const value = getShipmentValue(
                               shipment,

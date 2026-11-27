@@ -5,7 +5,11 @@ import {
   withMisWorkspace,
 } from '../../../../lib/misApi';
 import { CARD_COLUMNS } from '../../../../lib/misBillingApi';
-import { cleanRates } from '../../../../lib/misBilling';
+import {
+  cleanProducts,
+  cleanSeriesProducts,
+  normalizeProducts,
+} from '../../../../lib/misRatePlans';
 
 const toCard = (row) =>
   row && {
@@ -17,7 +21,9 @@ const toCard = (row) =>
     fuelSurchargePct: Number(row.fuel_surcharge_pct),
     slabKg: Number(row.slab_kg),
     minCharge: Number(row.min_charge),
-    rates: row.rates || {},
+    // Old zone-only cards come back as "Normal documents".
+    products: normalizeProducts(row),
+    seriesProducts: row.series_products || {},
     updatedAt: row.updated_at,
   };
 
@@ -73,14 +79,16 @@ export default withMisWorkspace(
 
     if (!isUuid(body.clientId)) throw apiError(400, 'Choose a client.');
 
-    const rates = cleanRates(body.rates);
+    const products = cleanProducts(body.products);
 
-    if (rates === null) {
+    if (products === null) {
       throw apiError(400, 'Every rate must be a number of zero or more.');
     }
 
+    const seriesProducts = cleanSeriesProducts(body.seriesProducts);
+
     const fuel = Number(body.fuelSurchargePct ?? 0);
-    const slab = Number(body.slabKg ?? 0.5);
+    const slab = Number(products.doc_normal?.slabKg ?? 0.5);
     const min = Number(body.minCharge ?? 0);
 
     if (!Number.isFinite(fuel) || fuel < 0 || fuel > 100) {
@@ -125,7 +133,10 @@ export default withMisWorkspace(
           fuel_surcharge_pct: fuel,
           slab_kg: slab,
           min_charge: min,
-          rates,
+          // Keep the old column in step so older code still sees document rates.
+          rates: products.doc_normal?.rates || {},
+          products,
+          series_products: seriesProducts,
           updated_at: new Date().toISOString(),
         },
         { onConflict: 'workspace_id,client_id' }

@@ -1,3 +1,5 @@
+import { PRODUCTS, priceFreight } from './misRatePlans';
+
 /* =========================================================
    MIS BILLING CALCULATIONS
 
@@ -7,7 +9,7 @@
 
 export const ZONES = [
   { key: 'local', label: 'Local (same city)' },
-  { key: 'state', label: 'Within state' },
+  { key: 'state', label: 'Within zone / state' },
   { key: 'metro', label: 'Metro to metro' },
   { key: 'roi', label: 'Rest of India' },
   { key: 'special', label: 'North East / J&K / Islands' },
@@ -149,10 +151,12 @@ export function priceShipments(shipments, card, settings) {
       settings.metro_cities
     );
 
-    const freightPaise = computeFreightPaise(
-      weight,
-      card.rates?.[zone],
-      card
+    // `card` is the normalised card (see normalizeCard in misRatePlans.js).
+    const { product, freightPaise } = priceFreight(
+      card,
+      { consignmentNo: shipment.consignment_no },
+      zone,
+      weight
     );
 
     if (freightPaise === null) {
@@ -163,7 +167,7 @@ export function priceShipments(shipments, card, settings) {
         reason:
           weight <= 0
             ? 'No weight on this consignment'
-            : `No ${zone} rate on the rate card`,
+            : `No ${zone} rate for ${PRODUCTS[product]?.label || product} on the rate card`,
       });
       continue;
     }
@@ -173,8 +177,9 @@ export function priceShipments(shipments, card, settings) {
       shipmentId: shipment.id,
       courierProvider: 'DTDC',
       sourceType: 'dtdc',
+      product,
       fuelApplicable: false,
-      fuelPct: 30,
+      fuelPct: card.fuelPct ?? 30,
       odaPaise: 0,
       riskPaise: 0,
       miscPaise: 0,

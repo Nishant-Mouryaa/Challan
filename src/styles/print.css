@@ -60,7 +60,7 @@
     border-collapse: collapse;
   }
 
-  th {
+  .challan-container th { 
     background-color: #f0f0f0 !important;
     border: 1px solid #000 !important;
     padding: 6pt !important;
@@ -68,7 +68,7 @@
     text-align: left;
   }
 
-  td {
+  .challan-container td{
     border: 1px solid #000 !important;
     padding: 6pt !important;
   }

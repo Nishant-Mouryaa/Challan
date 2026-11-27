@@ -1,0 +1,113 @@
+/* Tax invoice, matching the Fedbank reference: monochrome typewriter layout.
+   ~95 characters across, regular weight only, ruled with real "*" and "-". */
+
+.invoice {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 40px 56px 36px;
+  background: #fff;
+  color: #111;
+  font-family: "Courier New", Courier, monospace;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+.invoice * { font-weight: 400; }
+
+.rule { overflow: hidden; white-space: nowrap; user-select: none; }
+.pre { margin: 0; font: inherit; white-space: pre-wrap; }
+.center { text-align: center; }
+.gap { height: 1.25em; }
+
+.cancelled {
+  display: inline-block;
+  margin-bottom: 8px;
+  padding: 2px 10px;
+  color: #c41e3a;
+  border: 2px solid #c41e3a;
+}
+
+.meta { display: grid; grid-template-columns: 55% 45%; margin-top: 1.25em; }
+.codeRow { margin-left: 55%; }
+
+/* Table */
+.table { width: 100%; table-layout: fixed; border-collapse: collapse; font: inherit; }
+.table th { padding: 0 2px; text-align: left; vertical-align: bottom; background: transparent; border: 0; }
+.table td { padding: 0 2px; border: 0; vertical-align: top; overflow-wrap: anywhere; }
+.table .ruleCell { padding: 0; }
+.num { text-align: right !important; white-space: nowrap; }
+.sl { text-align: right !important; padding-right: 8px !important; }
+
+/* Totals: labels right-aligned, values right-aligned under the Total column
+   (the table's last two columns are 11% + 12% wide). */
+.totals {
+  display: grid;
+  grid-template-columns: 1fr 10ch;
+  column-gap: 1ch;
+  width: 26ch;
+  margin: 0 12% 0 auto;
+}
+.totals > span:nth-child(odd) { text-align: right; white-space: nowrap; }
+.totals > span:nth-child(even) { text-align: right; white-space: nowrap; }
+
+.words { margin: 1.25em 0 0.25em; }
+.noteRow { display: flex; justify-content: space-between; gap: 16px; }
+.signSpace { height: 4em; }
+.signRight { text-align: right; margin-bottom: 1.25em; }
+.checked { margin: 0; }
+
+@media print {
+  .invoice {
+    max-width: none;
+    padding: 6mm 15mm 8mm;
+    font-size: 8.2pt;
+  }
+  .table tr { break-inside: avoid; }
+}
+
+/* print.css (challan) forces borders, grey fills and 6pt padding on every
+   th/td while printing. Neutralise that inside the invoice only. */
+@media print {
+  .invoice,
+  .invoice * {
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .invoice .table th,
+  .invoice .table td {
+    border: 0 !important;
+    background: transparent !important;
+    padding: 0 2px !important;
+    font-weight: 400 !important;
+    text-align: left;
+  }
+
+  .invoice .table .num { text-align: right !important; }
+  .invoice .table .sl { text-align: right !important; padding-right: 8px !important; }
+  .invoice .table .ruleCell { padding: 0 !important; }
+}
+
+/* Kill any global table border/outline/colour that leaks into the invoice
+   (screen and print), and keep Total / RefNo from touching. */
+.invoice .table,
+.invoice .table thead,
+.invoice .table tbody,
+.invoice .table tfoot,
+.invoice .table tr,
+.invoice .table th,
+.invoice .table td {
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  color: #000 !important;
+}
+
+.invoice .table th:last-child,
+.invoice .table td:last-child { padding-left: 10px !important; }
+
+.invoice, .invoice * { color: #000; }

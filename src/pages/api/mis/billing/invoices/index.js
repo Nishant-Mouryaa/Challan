@@ -79,13 +79,13 @@ export default withMisWorkspace(
 
     const { settings, card, client } = draft;
     const finalLines = applyInvoiceLineEdits(draft, body.lines);
-    const totals = computeTotals(finalLines, { fuelPct: 30, gstRate: settings.gst_rate, sameState: draft.sameState });
+    const totals = computeTotals(finalLines, { fuelPct: draft.fuelPct, gstRate: settings.gst_rate, sameState: draft.sameState });
 
     const header = {
       supplyType: draft.sameState ? 'intra' : 'inter',
       freightTotal: fromPaise(totals.freight),
       otherChargesTotal: fromPaise(totals.otherCharges),
-      fuelSurchargePct: 30,
+      fuelSurchargePct: draft.fuelPct,
       fuelSurcharge: fromPaise(totals.fuel),
       taxableValue: fromPaise(totals.taxable),
       gstRate: Number(settings.gst_rate),
@@ -124,7 +124,7 @@ export default withMisWorkspace(
       sourceType: line.sourceType,
       fuelApplicable: line.fuelApplicable,
       fuelPct: line.fuelPct,
-      fuelAmount: fromPaise(line.fuelApplicable ? Math.round((line.freightPaise * 30) / 100) : 0),
+      fuelAmount: fromPaise(line.fuelApplicable ? Math.round((line.freightPaise * draft.fuelPct) / 100) : 0),
       oda: fromPaise(line.odaPaise),
       riskSurcharge: fromPaise(line.riskPaise),
       misc: fromPaise(line.miscPaise),

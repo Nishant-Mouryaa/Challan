@@ -463,6 +463,10 @@
   .actions > button {
     flex: 1;
   }
+
+  .reassignmentPanel {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 /* ================= CLIENT MIS REPORT ================= */
 
@@ -499,6 +503,62 @@
 .reportTable th,
 .reportTable td {
   vertical-align: top;
+}
+
+.selectionHeader,
+.selectionCell {
+  width: 38px;
+  text-align: center;
+}
+
+.selectionHeader input,
+.selectionCell input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.reassignmentPanel {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr);
+  gap: 14px;
+  margin-top: 14px;
+  padding: 16px;
+  border: 1px solid var(--color-border-light, #e7eaee);
+  border-radius: 8px;
+  background: var(--color-gray-50, #f8f9fa);
+}
+
+.reassignmentPanel > div:first-child,
+.reassignmentAliasOption,
+.reassignmentPanel > .error,
+.reassignmentPanel > .actions {
+  grid-column: 1 / -1;
+}
+
+.reassignmentPanel > div:first-child strong {
+  font-size: 14px;
+}
+
+.reassignmentPanel > div:first-child .help {
+  margin: 4px 0 0;
+}
+
+.reassignmentAliasOption {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--color-text-secondary, #5a6270);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.reassignmentAliasOption input {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
 }
 
 .sortButton {

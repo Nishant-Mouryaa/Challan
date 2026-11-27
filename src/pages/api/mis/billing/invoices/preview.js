@@ -25,9 +25,17 @@ export default withMisWorkspace(
     return res.status(200).json({
       client: draft.client,
       supplyType: draft.sameState ? 'intra' : 'inter',
-      fuelSurchargePct: 30,
+      fuelSurchargePct: draft.fuelPct,
       gstRate: Number(draft.settings.gst_rate),
-      pricing: { rates: draft.card.rates, slabKg: Number(draft.card.slab_kg), minCharge: Number(draft.card.min_charge), originCity: draft.settings.origin_city, originState: draft.settings.origin_state, originPincode: draft.settings.origin_pincode, metroCities: draft.settings.metro_cities },
+      pricing: {
+        // The whole normalised card, so the page can re-price a line the
+        // same way the server does when weight, destination or product change.
+        card: draft.pricingCard,
+        originCity: draft.settings.origin_city,
+        originState: draft.settings.origin_state,
+        originPincode: draft.settings.origin_pincode,
+        metroCities: draft.settings.metro_cities,
+      },
       counts: draft.counts,
       totals: totalsToResponse(draft.totals),
       lines: draft.lines.map(lineToResponse),

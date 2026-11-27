@@ -1,0 +1,318 @@
+/* =========================================================
+   MIS RATE PLANS
+
+   A client's rate card is a set of PRODUCTS. Each product has
+   its own rate table:
+     slab  products (documents): first slab + each extra slab, per zone.
+                                 Weight rounds UP to the next slab (0.5 kg).
+     perKg products (cargo):     rate per kg per zone with a minimum
+                                 chargeable weight. Weight rounds UP to
+                                 the next whole kg (14.3 / 14.5 -> 15).
+
+   Pure functions, no I/O. Money is integer paise.
+   ========================================================= */
+
+// Same keys as ZONES in misBilling.js so existing cards keep working.
+export const ZONE_KEYS = ['local', 'state', 'metro', 'roi', 'special'];
+
+export const ZONE_LABELS = {
+  local: 'Local / within city',
+  state: 'Within zone',
+  metro: 'Metro',
+  roi: 'Rest of India',
+  special: 'North East / J&K',
+};
+
+export const PRODUCTS = {
+  doc_normal: {
+    label: 'Normal documents (Standard / Lite)',
+    method: 'slab',
+    slabKg: 0.5,
+  },
+  doc_express: {
+    label: 'Express documents',
+    method: 'slab',
+    slabKg: 0.5,
+  },
+  plus: {
+    label: 'Plus (Zonal / Metro / National)',
+    method: 'slab',
+    slabKg: 0.5,
+  },
+  cargo_surface: {
+    label: 'Surface cargo',
+    method: 'perKg',
+    minKg: 10,
+  },
+  cargo_air: {
+    label: 'Air cargo',
+    method: 'perKg',
+    minKg: 5,
+  },
+};
+
+/* DTDC consignment series (DTDC Domestic Sales Kit). */
+export const SERIES_LABELS = {
+  M: 'M: Standard / Lite',
+  D: 'D: cargo (GEX surface or D-Air)',
+  V: 'V: PRM / Passport Plus / PEC',
+  E: 'E: PTP (time-definite)',
+  X: 'X: Priority',
+  G: 'G: GEC ground cargo',
+};
+
+export const DEFAULT_SERIES_PRODUCTS = {
+  M: 'doc_normal',
+  D: 'cargo_surface',
+  V: 'doc_express',
+  E: 'doc_express',
+  X: 'doc_express',
+  G: 'cargo_surface',
+};
+
+const toPaise = (rupees) => Math.round(Number(rupees) * 100);
+const round2 = (n) => Math.round(n * 100) / 100;
+
+const isNum = (v) =>
+  v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v));
+
+// Round before ceil so 1.0 / 0.5 never becomes 2.0000000001.
+const ceilClean = (n) => Math.ceil(Math.round(n * 1e6) / 1e6);
+
+export const hasRates = (plan) =>
+  Object.values(plan?.rates || {}).some(
+    (r) => r && (isNum(r.first) || isNum(r.perKg))
+  );
+
+/* ---------------------------------------------------------
+   Card normalisation. Cards saved before products existed keep
+   their old zone rates; they are treated as "Normal documents".
+   --------------------------------------------------------- */
+
+export function normalizeProducts(row) {
+  const products = { ...(row?.products || {}) };
+  const legacy = row?.rates || {};
+
+  if (!hasRates(products.doc_normal) && Object.keys(legacy).length) {
+    products.doc_normal = {
+      slabKg: Number(row.slab_kg) > 0 ? Number(row.slab_kg) : 0.5,
+      rates: legacy,
+    };
+  }
+
+  return products;
+}
+
+export const cardHasRates = (row) =>
+  Object.values(normalizeProducts(row)).some(hasRates);
+
+/* DB row -> the shape the pricing functions use. */
+export function normalizeCard(row) {
+  const fuel = Number(row?.fuel_surcharge_pct);
+
+  return {
+    products: normalizeProducts(row),
+    seriesProducts: row?.series_products || {},
+    defaultProduct: 'doc_normal',
+    minCharge: Number(row?.min_charge) || 0,
+    fuelPct: fuel > 0 ? fuel : 30,
+  };
+}
+
+/* ---------------------------------------------------------
+   Which product a consignment is billed under
+   --------------------------------------------------------- */
+
+export function resolveProduct(card, shipment = {}) {
+  if (shipment.product && PRODUCTS[shipment.product]) return shipment.product;
+
+  const series = String(shipment.consignmentNo || '')
+    .trim()
+    .charAt(0)
+    .toUpperCase();
+
+  const map = { ...DEFAULT_SERIES_PRODUCTS, ...(card?.seriesProducts || {}) };
+  const wanted = map[series] || card?.defaultProduct || 'doc_normal';
+
+  if (hasRates(card?.products?.[wanted])) return wanted;
+
+  // Old cards only have document rates: keep billing on those.
+  const fallback = card?.defaultProduct || 'doc_normal';
+
+  return hasRates(card?.products?.[fallback]) ? fallback : wanted;
+}
+
+/* ---------------------------------------------------------
+   Freight. Returns paise, or null when it cannot be priced.
+   --------------------------------------------------------- */
+
+export function computeProductFreightPaise(card, productKey, zone, weightKg) {
+  const def = PRODUCTS[productKey];
+  const plan = card?.products?.[productKey];
+  const rate = plan?.rates?.[zone];
+  const weight = Number(weightKg);
+
+  if (!def || !rate || !Number.isFinite(weight) || weight <= 0) return null;
+
+  let amount;
+
+  if (def.method === 'slab') {
+    if (!isNum(rate.first)) return null;
+
+    const slab = Number(plan.slabKg) > 0 ? Number(plan.slabKg) : def.slabKg;
+    const slabs = Math.max(1, ceilClean(weight / slab));
+    const extra = isNum(rate.extra) ? toPaise(rate.extra) : 0;
+
+    amount = toPaise(rate.first) + (slabs - 1) * extra;
+  } else {
+    if (!isNum(rate.perKg)) return null;
+
+    const minKg = isNum(plan.minKg) ? Number(plan.minKg) : def.minKg;
+    const chargeableKg = Math.max(ceilClean(weight), minKg);
+
+    amount = chargeableKg * toPaise(rate.perKg);
+  }
+
+  return Math.max(amount, toPaise(card?.minCharge || 0));
+}
+
+export function priceFreight(card, shipment, zone, weightKg) {
+  const product = resolveProduct(card, shipment);
+
+  return {
+    product,
+    freightPaise: computeProductFreightPaise(card, product, zone, weightKg),
+  };
+}
+
+/* ---------------------------------------------------------
+   Validation for the rate card API. Returns null when invalid.
+   --------------------------------------------------------- */
+
+export function cleanProducts(input) {
+  const out = {};
+
+  for (const [key, def] of Object.entries(PRODUCTS)) {
+    const plan = input?.[key];
+
+    if (!plan) continue;
+
+    const rates = {};
+
+    for (const zone of ZONE_KEYS) {
+      const entry = plan.rates?.[zone];
+
+      if (!entry) continue;
+
+      if (def.method === 'slab') {
+        if (!isNum(entry.first)) continue;
+
+        const first = Number(entry.first);
+        const extra = isNum(entry.extra) ? Number(entry.extra) : 0;
+
+        if (first < 0 || first > 1000000 || extra < 0 || extra > 1000000) {
+          return null;
+        }
+
+        rates[zone] = { first: round2(first), extra: round2(extra) };
+      } else {
+        if (!isNum(entry.perKg)) continue;
+
+        const perKg = Number(entry.perKg);
+
+        if (perKg < 0 || perKg > 1000000) return null;
+
+        rates[zone] = { perKg: round2(perKg) };
+      }
+    }
+
+    if (!Object.keys(rates).length) continue;
+
+    const next = { rates };
+
+    if (def.method === 'slab') {
+      const slabKg = isNum(plan.slabKg) ? Number(plan.slabKg) : def.slabKg;
+
+      if (!(slabKg > 0 && slabKg <= 100)) return null;
+
+      next.slabKg = slabKg;
+    } else {
+      const minKg = isNum(plan.minKg) ? Number(plan.minKg) : def.minKg;
+
+      if (!(minKg >= 0 && minKg <= 10000)) return null;
+
+      next.minKg = minKg;
+    }
+
+    out[key] = next;
+  }
+
+  return out;
+}
+
+export function cleanSeriesProducts(input) {
+  const out = {};
+
+  for (const [letter, product] of Object.entries(input || {})) {
+    const key = String(letter).trim().toUpperCase();
+
+    if (/^[A-Z]$/.test(key) && PRODUCTS[product]) out[key] = product;
+  }
+
+  return out;
+}
+
+/* ---------------------------------------------------------
+   Template: Bruker Scientific contract dated 01/07/2024
+   --------------------------------------------------------- */
+
+export const BRUKER_TEMPLATE = {
+  fuelSurchargePct: 40,
+  products: {
+    doc_normal: {
+      slabKg: 0.5,
+      rates: {
+        local: { first: 30, extra: 30 },
+        state: { first: 60, extra: 70 },
+        metro: { first: 90, extra: 90 },
+        roi: { first: 100, extra: 100 },
+      },
+    },
+    doc_express: {
+      slabKg: 0.5,
+      rates: {
+        local: { first: 100, extra: 50 },
+        state: { first: 220, extra: 160 },
+        metro: { first: 220, extra: 190 },
+        roi: { first: 250, extra: 200 },
+      },
+    },
+    plus: {
+      slabKg: 0.5,
+      rates: {
+        state: { first: 150, extra: 150 },
+        metro: { first: 170, extra: 170 },
+        roi: { first: 200, extra: 200 },
+      },
+    },
+    cargo_air: {
+      minKg: 5,
+      rates: {
+        state: { perKg: 100 },
+        metro: { perKg: 120 },
+        roi: { perKg: 140 },
+        special: { perKg: 160 },
+      },
+    },
+    cargo_surface: {
+      minKg: 10,
+      rates: {
+        local: { perKg: 40 },
+        state: { perKg: 50 },
+        metro: { perKg: 80 },
+        roi: { perKg: 90 },
+        special: { perKg: 100 },
+      },
+    },
+  },
+};

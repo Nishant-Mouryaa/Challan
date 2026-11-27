@@ -5,8 +5,13 @@ import {
   isSameState,
   priceShipments,
   classifyZone,
-  computeFreightPaise,
 } from './misBilling';
+import {
+  PRODUCTS,
+  cardHasRates,
+  normalizeCard,
+  priceFreight,
+} from './misRatePlans';
 
 export const SETTINGS_COLUMNS =
   'business_name, address, city, state, pincode, gstin, phone, email, ' +
@@ -15,7 +20,8 @@ export const SETTINGS_COLUMNS =
 
 export const CARD_COLUMNS =
   'client_id, client_code, billing_name, billing_address, billing_state, gstin, ' +
-  'fuel_surcharge_pct, slab_kg, min_charge, rates, updated_at';
+  'fuel_surcharge_pct, slab_kg, min_charge, rates, products, series_products, ' +
+  'updated_at';
 
 const SHIPMENT_COLUMNS =
   'id, consignment_no, booking_date, recipient_name, destination_city, ' +
@@ -163,7 +169,7 @@ export async function buildInvoiceDraft(
   if (clientError) throw clientError;
   if (!client) throw apiError(404, 'Client not found.');
 
-  if (!card || !Object.keys(card.rates || {}).length) {
+  if (!card || !cardHasRates(card)) {
     throw apiError(
       400,
       `Add a rate card for ${client.name} before creating an invoice.`
@@ -214,7 +220,13 @@ export async function buildInvoiceDraft(
     (row) => !billed.has(row.id) && !excluded.has(row.id)
   );
 
-  const { lines: importedLines, unrated } = priceShipments(candidates, card, settings);
+  const pricingCard = normalizeCard(card);
+
+  const { lines: importedLines, unrated } = priceShipments(
+    candidates,
+    pricingCard,
+    settings
+  );
   const lines = [...importedLines];
 
   if (!Array.isArray(manualLines) || manualLines.length > 500) {
@@ -244,9 +256,19 @@ export async function buildInvoiceDraft(
       { city: settings.origin_city, state: settings.origin_state, pincode: settings.origin_pincode },
       settings.metro_cities
     );
-    const freightPaise = computeFreightPaise(weightKg, card.rates?.[zone], card);
+    // External AWBs do not follow DTDC series letters: use the chosen
+    // product, otherwise the card's default.
+    const { product, freightPaise } = priceFreight(
+      pricingCard,
+      { product: String(item.product || '') },
+      zone,
+      weightKg
+    );
     if (freightPaise === null) {
-      throw apiError(400, `No ${zone} DTDC rate exists for external consignment ${consignmentNo}.`);
+      throw apiError(
+        400,
+        `No ${zone} rate for ${PRODUCTS[product]?.label || product} exists for external consignment ${consignmentNo}.`
+      );
     }
 
     lines.push({
@@ -263,8 +285,9 @@ export async function buildInvoiceDraft(
       freightPaise,
       courierProvider,
       sourceType: 'external',
+      product,
       fuelApplicable: false,
-      fuelPct: 30,
+      fuelPct: pricingCard.fuelPct,
       odaPaise: 0,
       riskPaise: 0,
       miscPaise: 0,
@@ -303,7 +326,7 @@ export async function buildInvoiceDraft(
   const sameState = isSameState(card.billing_state, settings.state);
 
   const totals = computeTotals(lines, {
-    fuelPct: 30,
+    fuelPct: pricingCard.fuelPct,
     gstRate: settings.gst_rate,
     sameState,
   });
@@ -312,6 +335,8 @@ export async function buildInvoiceDraft(
     client,
     settings,
     card,
+    pricingCard,
+    fuelPct: pricingCard.fuelPct,
     lines,
     unrated,
     totals,
@@ -337,6 +362,7 @@ export function lineToResponse(line) {
     shipmentId: line.shipmentId,
     courierProvider: line.courierProvider || 'DTDC',
     sourceType: line.sourceType || 'dtdc',
+    product: line.product || '',
     fuelApplicable: Boolean(line.fuelApplicable),
     fuelPct: Number(line.fuelPct ?? 30),
     freightOverride: false,
@@ -393,14 +419,15 @@ export function applyInvoiceLineEdits(draft, submittedLines) {
       state: text(input.destinationState, 'Destination state', 100),
       pincode: text(input.destinationPincode, 'Destination PIN', 12),
     };
-    const weightChanged = weight !== Number(base.weightKg) || destination.city !== base.destinationCity || destination.state !== base.destinationState || destination.pincode !== base.destinationPincode;
+    const product = PRODUCTS[input.product] ? input.product : base.product;
+    const weightChanged = product !== base.product || weight !== Number(base.weightKg) || destination.city !== base.destinationCity || destination.state !== base.destinationState || destination.pincode !== base.destinationPincode;
     const submittedFreight = money(input.freight, 'Freight');
     let freightPaise = submittedFreight;
     let zone = base.zone;
     if (weightChanged && submittedFreight === Number(base.freightPaise)) {
       zone = classifyZone(destination, { city: draft.settings.origin_city, state: draft.settings.origin_state, pincode: draft.settings.origin_pincode }, draft.settings.metro_cities);
-      freightPaise = computeFreightPaise(weight, draft.card.rates?.[zone], draft.card);
-      if (freightPaise === null) throw apiError(400, `No ${zone} rate exists for ${text(input.consignmentNo, 'Consignment number', 100)}.`);
+      freightPaise = priceFreight(draft.pricingCard, { product, consignmentNo }, zone, weight).freightPaise;
+      if (freightPaise === null) throw apiError(400, `No ${zone} rate for ${PRODUCTS[product]?.label || product} exists for ${consignmentNo}.`);
     }
 
     return {
@@ -415,12 +442,13 @@ export function applyInvoiceLineEdits(draft, submittedLines) {
       weightKg: weight,
       zone,
       freightPaise,
+      product,
       odaPaise: money(input.oda, 'ODA charges'),
       riskPaise: money(input.riskSurcharge, 'Risk surcharge'),
       miscPaise: money(input.misc, 'Miscellaneous charges'),
       referenceNo: text(input.referenceNo, 'Reference number', 100),
       fuelApplicable: Boolean(input.fuelApplicable),
-      fuelPct: 30,
+      fuelPct: draft.fuelPct,
     };
   });
 
