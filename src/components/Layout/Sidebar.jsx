@@ -66,6 +66,16 @@ const navGroups = [
   ],
 },
   {
+    label: 'MIS accounts',
+    items: [
+      {
+        label: 'Ledgers & transactions',
+        icon: 'users',
+        href: '/mis-accounts',
+      },
+    ],
+  },
+  {
     label: 'Workspace',
     items: [
       {
