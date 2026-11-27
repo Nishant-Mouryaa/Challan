@@ -8,11 +8,11 @@ import { PRODUCTS, priceFreight } from './misRatePlans';
    ========================================================= */
 
 export const ZONES = [
-  { key: 'local', label: 'Local (same city)' },
-  { key: 'state', label: 'Within zone / state' },
-  { key: 'metro', label: 'Metro to metro' },
+  { key: 'local', label: 'Local' },
+  { key: 'state', label: 'Regional' },
+  { key: 'special', label: 'Zonal' },
+  { key: 'metro', label: 'Metro' },
   { key: 'roi', label: 'Rest of India' },
-  { key: 'special', label: 'North East / J&K / Islands' },
 ];
 
 const SPECIAL_STATES = new Set([

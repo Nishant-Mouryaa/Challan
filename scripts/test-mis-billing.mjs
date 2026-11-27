@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import {
-  classifyZone, computeFreightPaise, priceShipments, computeTotals, cleanRates,
+  ZONES, classifyZone, computeFreightPaise, priceShipments, computeTotals, cleanRates,
 } from '../src/lib/misBilling.js';
+
+assert.deepEqual(
+  ZONES.map(({ label }) => label),
+  ['Local', 'Regional', 'Zonal', 'Metro', 'Rest of India']
+);
 
 const origin = { city: 'Mumbai', state: 'Maharashtra', pincode: '400093' };
 const metros = 'DELHI,MUMBAI,BANGALORE';

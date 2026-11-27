@@ -330,9 +330,10 @@ function ProfileTab({ profile, onSaved, onError }) {
       <section className={s.card}>
         <h2>Zones and tax</h2>
         <p className={s.hint}>
-          Zones are worked out from where you book from. A consignment to the same city is
-          Local, the same state is Within state, a listed metro is Metro, the North East,
-          J&amp;K and islands are Special, everything else is Rest of India.
+          Zones are worked out from where you book from: Local is the same city or
+          postcode area, Regional is the same state, Zonal covers the North East,
+          J&amp;K, Ladakh and islands, Metro is a listed metro city, and all other
+          destinations are Rest of India. Set your metro cities below.
         </p>
         <div className={s.grid}>
           {text('originCity', 'Origin city', { max: 80 })}

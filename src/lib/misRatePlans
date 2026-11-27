@@ -13,14 +13,14 @@
    ========================================================= */
 
 // Same keys as ZONES in misBilling.js so existing cards keep working.
-export const ZONE_KEYS = ['local', 'state', 'metro', 'roi', 'special'];
+export const ZONE_KEYS = ['local', 'state', 'special', 'metro', 'roi'];
 
 export const ZONE_LABELS = {
-  local: 'Local / within city',
-  state: 'Within zone',
+  local: 'Local',
+  state: 'Regional',
+  special: 'Zonal',
   metro: 'Metro',
   roi: 'Rest of India',
-  special: 'North East / J&K',
 };
 
 export const PRODUCTS = {
