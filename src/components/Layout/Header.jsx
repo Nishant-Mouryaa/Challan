@@ -12,6 +12,9 @@ const pageTitles = {
   '/international-invoice': 'Create international invoice',
   '/view-international-invoices': 'All international invoices',
   '/edit-international-invoice': 'Edit international invoice',
+  '/weight-sheet': 'Weight & dimensions sheet',
+  '/view-weight-sheets': 'Saved weight sheets',
+  '/edit-weight-sheet': 'Edit weight sheet',
   '/settings': 'Business setup',
   '/billing': 'Plans and billing',
 };

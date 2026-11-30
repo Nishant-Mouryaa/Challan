@@ -23,6 +23,14 @@ const challanActions = [
     buttonText: 'View',
     variant: 'secondary',
   },
+  {
+    icon: 'package',
+    title: 'Weight & dimensions sheet',
+    description: 'Record box weights and sizes, or print a blank sheet to fill by pen.',
+    href: '/weight-sheet',
+    buttonText: 'Open',
+    variant: 'secondary',
+  },
 ];
 
 const invoiceActions = [

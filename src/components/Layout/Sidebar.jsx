@@ -51,6 +51,22 @@ const navGroups = [
     ],
   },
   {
+    label: 'Shipment tools',
+    items: [
+      {
+        label: 'Weight & dimensions',
+        icon: 'package',
+        href: '/weight-sheet',
+      },
+      {
+        label: 'Saved sheets',
+        icon: 'files',
+        href: '/view-weight-sheets',
+        match: ['/view-weight-sheets', '/edit-weight-sheet'],
+      },
+    ],
+  },
+  {
   label: 'Courier reporting',
   items: [
     {

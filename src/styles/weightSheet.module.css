@@ -1,0 +1,440 @@
+/* ---------- Page cards ---------- */
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.linkButton {
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.topGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+.card {
+  min-width: 0;
+  padding: 22px;
+  background: #fff;
+  border: 1px solid var(--color-border-light, #e7eaee);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.025);
+}
+
+.wideCard {
+  margin-bottom: 18px;
+}
+
+.cardTitle {
+  margin: 0 0 16px;
+  padding-bottom: 13px;
+  color: var(--color-text-primary, #1b1f27);
+  border-bottom: 1px solid var(--color-border-light, #e7eaee);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field label,
+.minField label {
+  color: var(--color-text-secondary, #5a6270);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.field input,
+.minField input {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 11px;
+  color: var(--color-text-primary, #1b1f27);
+  background: #fff;
+  border: 1px solid var(--color-border-default, #d5d9df);
+  border-radius: 7px;
+  font: inherit;
+  font-size: 13px;
+}
+
+.field input:focus,
+.minField input:focus,
+.cellInput:focus {
+  outline: 2px solid rgba(196, 30, 58, 0.2);
+  border-color: var(--color-red-primary, #c41e3a);
+}
+
+.hint,
+.hintError {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.hint {
+  color: var(--color-text-secondary, #5a6270);
+}
+
+.hintError {
+  color: #7f1325;
+}
+
+/* ---------- Fill mode + print options ---------- */
+
+.modeList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.modeOption {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border-default, #d5d9df);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.modeOption input {
+  margin-top: 3px;
+  accent-color: var(--color-red-primary, #c41e3a);
+}
+
+.modeOption span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.modeOption strong {
+  color: var(--color-text-primary, #1b1f27);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.modeOption small {
+  color: var(--color-text-secondary, #5a6270);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.modeActive {
+  background: var(--color-red-pale, #fcedef);
+  border-color: var(--color-red-primary, #c41e3a);
+}
+
+.checkList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-text-primary, #1b1f27);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--color-red-primary, #c41e3a);
+}
+
+/* ---------- Box details grid ---------- */
+
+.cardHeadRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 12px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--color-border-light, #e7eaee);
+}
+
+.cardHeadRow .cardTitle {
+  margin: 0;
+  padding: 0;
+  border-bottom: 0;
+}
+
+.minField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 280px;
+  max-width: 100%;
+}
+
+.gridWrap {
+  margin-top: 14px;
+  overflow-x: auto;
+}
+
+.gridTable {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: collapse;
+}
+
+.gridTable th {
+  padding: 9px 8px;
+  color: var(--color-text-secondary, #5a6270);
+  background: var(--color-gray-50, #f8f9fa);
+  border-bottom: 1px solid var(--color-border-light, #e7eaee);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.gridTable td {
+  padding: 5px 4px;
+  border-bottom: 1px solid var(--color-border-light, #e7eaee);
+  text-align: center;
+}
+
+.srCell {
+  width: 44px;
+  color: var(--color-text-secondary, #5a6270);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.calcCell {
+  min-width: 84px;
+  color: var(--color-text-primary, #1b1f27);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cellInput {
+  width: 100%;
+  min-width: 70px;
+  min-height: 38px;
+  padding: 7px 8px;
+  color: var(--color-text-primary, #1b1f27);
+  background: #fff;
+  border: 1px solid var(--color-border-default, #d5d9df);
+  border-radius: 7px;
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.cellOverridden {
+  background: var(--color-red-pale, #fcedef);
+  border-color: var(--color-red-primary, #c41e3a);
+  font-weight: 600;
+}
+
+.rowButton {
+  min-height: 32px;
+  padding: 0 10px;
+  color: var(--color-text-secondary, #5a6270);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rowButton:hover {
+  color: var(--color-red-primary, #c41e3a);
+  background: var(--color-red-pale, #fcedef);
+}
+
+.cardFootRow {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- The sheet (preview and print) ---------- */
+
+.previewScroll {
+  overflow-x: auto;
+  padding: 4px;
+  background: var(--color-gray-50, #f8f9fa);
+  border-radius: 10px;
+}
+
+.paper {
+  width: 100%;
+  max-width: 210mm;
+  margin: 0 auto;
+  box-sizing: border-box;
+  background: #fff;
+  color: #000;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.paperScreen {
+  min-width: 560px;
+  padding: 10mm;
+  border: 1px solid var(--color-border-default, #d5d9df);
+  border-radius: 6px;
+}
+
+.paperPrint {
+  max-width: none;
+  padding: 0;
+}
+
+.sheetBox {
+  border: 1px solid #222;
+}
+
+.title {
+  padding: 3.5mm 2mm;
+  border-bottom: 1px solid #222;
+  font-size: 17pt;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 6mm;
+  padding: 3mm;
+  border-bottom: 1px solid #222;
+  font-size: 11pt;
+}
+
+.metaLocation {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.metaBoxes,
+.metaDate {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 11pt;
+}
+
+.table th,
+.table td {
+  padding: 1.5mm 2mm;
+  border: 1px solid #222;
+  background: #fff;
+  color: #000;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.table th {
+  font-size: 10.5pt;
+  font-weight: 600;
+}
+
+/* The sheet's own outer border is drawn by .sheetBox, so drop the table's duplicate edges. */
+.table tr > :first-child {
+  border-left: 0;
+}
+
+.table tr > :last-child {
+  border-right: 0;
+}
+
+.table thead tr:first-child th {
+  border-top: 0;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.table thead {
+  display: table-header-group;
+}
+
+.table tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.srCol {
+  width: 11%;
+}
+
+/* Row height and text size come from the box count (see fitRowMetrics) so everything fits one page. */
+.rowPen td,
+.rowFilled td {
+  height: var(--row-h, 9mm);
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: var(--cell-font, 11pt);
+  line-height: 1.15;
+}
+
+.table td.footLabel {
+  padding-right: 4mm;
+  font-weight: 600;
+  text-align: right;
+}
+
+.table td.footValue {
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .card {
+    padding: 16px;
+  }
+}

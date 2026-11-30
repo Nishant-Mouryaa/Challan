@@ -63,6 +63,11 @@
   cursor: pointer;
 }
 
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .primaryButton {
   color: #fff;
   background: var(--color-red-primary, #c41e3a);

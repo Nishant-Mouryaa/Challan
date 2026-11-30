@@ -34,6 +34,7 @@ export default async function handler(req, res) {
       .from('documents')
       .select('id', { count: 'exact', head: true })
       .eq('workspace_id', access.workspace.id)
+      .neq('kind', 'weight_sheet')
       .gte('created_at', periodStart);
 
     if (countError) throw countError;

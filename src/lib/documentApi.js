@@ -20,6 +20,19 @@ const documentConfig = {
     isValid: (data) =>
       Boolean(data.invoiceNo && data.consigneeDetails?.name && data.items?.length),
   },
+  weight_sheet: {
+    label: 'Weight sheet',
+    number: (data) => data.sheetNo,
+    date: (data) => data.date,
+    party: (data) => data.location,
+    isValid: (data) =>
+      Boolean(
+        data.sheetNo &&
+          String(data.location || '').trim() &&
+          Array.isArray(data.rows) &&
+          data.rows.length
+      ),
+  },
 };
 
 const recordColumns =

@@ -130,3 +130,20 @@
   body.printing-invoice { background: #fff !important; }
   body.printing-invoice [data-print-area] { left: 0; top: 0; width: 100%; margin: 0; }
 }
+
+/* Weight & dimensions sheet: print only the sheet (rendered in a portal outside #__next). */
+@media print {
+  body.printing-weight-sheet {
+    width: auto;
+    height: auto;
+    background: #fff;
+  }
+
+  body.printing-weight-sheet #__next {
+    display: none !important;
+  }
+
+  body.printing-weight-sheet .weight-sheet-portal {
+    display: block !important;
+  }
+}
