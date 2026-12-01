@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import styles from '../styles/challan.module.css';
 import { convertAmountToWords } from '../utils/amountInWords';
@@ -9,6 +9,9 @@ const fmt = (n) =>
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
+
+const LETTERHEAD_MARGINS = { top: 55, bottom: 30, left: 15, right: 15 };
+const PLAIN_MARGINS = { top: 14, bottom: 14, left: 15, right: 15 };
 
 // Print-only rules: hide everything on the page except the challan
 const printCss = `
@@ -21,9 +24,11 @@ const printCss = `
 
 const ChallanPreview = ({ challanData, senderData, onClose }) => {
   const printRef = useRef();
+  const [useLetterhead, setUseLetterhead] = useState(true);
 
   if (typeof document === 'undefined') return null;
 
+  const margins = useLetterhead ? LETTERHEAD_MARGINS : PLAIN_MARGINS;
   const items = challanData.items || [];
   const receiver = challanData.receiverDetails || {};
   const totalAmount = items.reduce((s, i) => s + i.quantity * i.price, 0);
@@ -60,7 +65,13 @@ const ChallanPreview = ({ challanData, senderData, onClose }) => {
         <button className={styles.closeBtn} onClick={onClose}>✕</button>
 
         {/* ===== A4 SHEET ===== */}
-        <div ref={printRef} className={styles.sheet}>
+        <div
+          ref={printRef}
+          className={styles.sheet}
+          style={{
+            padding: `${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm`,
+          }}
+        >
           <div className={styles.box}>
             <div className={styles.title}>DELIVERY CHALLAN</div>
 
@@ -174,6 +185,21 @@ const ChallanPreview = ({ challanData, senderData, onClose }) => {
           <button onClick={handleDownloadPDF} className={styles.downloadBtn}>
             📥 Download PDF
           </button>
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              fontSize: '0.95rem',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={useLetterhead}
+              onChange={(event) => setUseLetterhead(event.target.checked)}
+            />
+            Letterhead paper
+          </label>
           <button onClick={onClose} className={styles.closeModalBtn}>
             Close
           </button>

@@ -32,6 +32,16 @@ const navGroups = [
     ],
   },
   {
+    label: 'Cash booking',
+    items: [
+      {
+        label: 'Cash rate card',
+        icon: 'receipt',
+        href: '/cash-rate-card',
+      },
+    ],
+  },
+  {
     label: 'International invoices',
     items: [
       {
