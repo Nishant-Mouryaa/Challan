@@ -7,6 +7,7 @@ import WeightSheetPreview from './WeightSheetPreview';
 import { authenticatedFetch } from '../lib/supabaseClient';
 import {
   DEFAULT_MIN_CHARGEABLE,
+  DEFAULT_RATE_PER_KG,
   MAX_BOXES,
   MAX_BOXES_ONE_PAGE,
   VOLUMETRIC_DIVISOR,
@@ -20,6 +21,7 @@ import {
 
 const PRINT_CLASS = 'printing-weight-sheet';
 const CELL_FIELDS = ['actual', 'l', 'w', 'h', 'chargeable'];
+const LEGACY_DEFAULT_MIN_CHARGEABLE = 35;
 
 // `initialData` is a saved sheet (from /api/weight-sheets) when reopening one to edit.
 const WeightSheetForm = ({ initialData = null }) => {
@@ -30,10 +32,18 @@ const WeightSheetForm = ({ initialData = null }) => {
   const [mode, setMode] = useState(initialData?.mode === 'pen' ? 'pen' : 'enter');
   const [showVol, setShowVol] = useState(initialData?.showVol ?? true);
   const [showCharge, setShowCharge] = useState(initialData?.showCharge ?? true);
-  const [minCharge, setMinCharge] = useState(
-    String(initialData?.minCharge ?? DEFAULT_MIN_CHARGEABLE)
+  const isLegacyDefaultMinimum =
+    Number(initialData?.minCharge) === LEGACY_DEFAULT_MIN_CHARGEABLE &&
+    (initialData?.ratePerKg === null || initialData?.ratePerKg === undefined);
+  const initialMinCharge = isLegacyDefaultMinimum
+    ? DEFAULT_MIN_CHARGEABLE
+    : initialData?.minCharge ?? DEFAULT_MIN_CHARGEABLE;
+  const [minCharge, setMinCharge] = useState(String(initialMinCharge));
+  const [ratePerKg, setRatePerKg] = useState(
+    String(initialData?.ratePerKg ?? DEFAULT_RATE_PER_KG)
   );
   const [rows, setRows] = useState(initialData?.rows || []);
+  const [editingChargeable, setEditingChargeable] = useState(null);
   const [portalReady, setPortalReady] = useState(false);
 
   const [savedId, setSavedId] = useState(initialData?.id || null);
@@ -122,6 +132,7 @@ const WeightSheetForm = ({ initialData = null }) => {
       showVol,
       showCharge,
       minCharge,
+      ratePerKg,
       rows: visibleRows,
     };
 
@@ -179,6 +190,7 @@ const WeightSheetForm = ({ initialData = null }) => {
     showVol,
     showCharge,
     minCharge,
+    ratePerKg,
   };
 
   const renderCellInput = (index, field, label, extra = {}) => (
@@ -354,11 +366,22 @@ const WeightSheetForm = ({ initialData = null }) => {
                 onChange={(e) => isNumericInput(e.target.value) && setMinCharge(e.target.value)}
               />
             </div>
+            <div className={styles.minField}>
+              <label htmlFor="ws-rate">Rate per kg (₹)</label>
+              <input
+                id="ws-rate"
+                type="text"
+                inputMode="decimal"
+                value={ratePerKg}
+                onChange={(e) => isNumericInput(e.target.value) && setRatePerKg(e.target.value)}
+              />
+            </div>
           </div>
           <p className={styles.hint}>
             Vol. weight = L × W × H ÷ {VOLUMETRIC_DIVISOR}. Each box is charged at the highest of the minimum above,
-            its actual weight and its vol. weight. Type in the Chargeable cell to override one box; clear it to go back
-            to automatic. Press Enter to move down a column.
+            its actual weight and its vol. weight, rounded up to the next whole kg. Chargeable weight cannot be lower
+            than that calculation. The total cost is chargeable weight × the rate above. Press Enter to move down a
+            column.
           </p>
 
           {boxCount < 1 ? (
@@ -381,11 +404,12 @@ const WeightSheetForm = ({ initialData = null }) => {
                 <tbody>
                   {visibleRows.map((row, index) => {
                     const result = computedRows[index];
-                    const chargeableValue = result.overridden
-                      ? row.chargeable
-                      : result.automatic !== null
-                        ? result.automatic.toFixed(2)
-                        : '';
+                    const chargeableValue =
+                      editingChargeable === index
+                        ? row.chargeable || (result.chargeable === null ? '' : String(result.chargeable))
+                        : result.chargeable !== null
+                          ? String(result.chargeable)
+                          : '';
                     return (
                       <tr key={index}>
                         <td className={styles.srCell}>{index + 1}</td>
@@ -400,8 +424,13 @@ const WeightSheetForm = ({ initialData = null }) => {
                           {renderCellInput(index, 'chargeable', 'chargeable weight', {
                             value: chargeableValue,
                             className: `${styles.cellInput} ${result.overridden ? styles.cellOverridden : ''}`,
+                            onFocus: (event) => {
+                              setEditingChargeable(index);
+                              if (!row.chargeable) event.currentTarget.select();
+                            },
+                            onBlur: () => setEditingChargeable(null),
                             title: result.overridden
-                              ? 'Set by hand. Clear this cell to go back to the automatic value.'
+                              ? 'A manually entered weight can increase, but not lower, the calculated chargeable weight. Clear this cell to use the automatic value.'
                               : undefined,
                           })}
                         </td>

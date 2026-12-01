@@ -1,12 +1,14 @@
 // Helpers for the Shipment Weight & Dimensions sheet.
 //
 //   Vol. weight        = (L x W x H) / 4750          (cm -> kg)
-//   Chargeable weight  = the highest of: the minimum per box (default 35 kg),
-//                        the box's actual weight, and its volumetric weight.
-//                        A value typed straight into the Chargeable cell overrides this.
+//   Chargeable weight  = the highest of: the minimum per box (default 10 kg),
+//                        the box's actual weight, and its volumetric weight, rounded up
+//                        to the next whole kg. A value typed into the Chargeable cell can
+//                        increase the calculated weight.
 
 export const VOLUMETRIC_DIVISOR = 4750;
-export const DEFAULT_MIN_CHARGEABLE = 35;
+export const DEFAULT_MIN_CHARGEABLE = 10;
+export const DEFAULT_RATE_PER_KG = 35;
 export const MAX_BOXES = 100;
 
 export const emptyRow = () => ({ actual: '', l: '', w: '', h: '', chargeable: '' });
@@ -47,13 +49,17 @@ export function computeRow(row, minChargeable) {
   const automatic =
     actual === null && vol === null
       ? null
-      : round2(Math.max(minimum, actual ?? 0, vol ?? 0));
+      : Math.ceil(Math.max(minimum, actual ?? 0, vol ?? 0));
+  const chargeable =
+    override === null
+      ? automatic
+      : Math.ceil(Math.max(override, automatic ?? 0));
 
   return {
     actual,
     vol,
     automatic,
-    chargeable: override !== null ? override : automatic,
+    chargeable,
     overridden: override !== null,
   };
 }

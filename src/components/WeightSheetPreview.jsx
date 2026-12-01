@@ -6,7 +6,9 @@ import {
   formatPlain,
   formatSheetDate,
   sheetTotals,
+  toNumber,
 } from '../utils/weightSheet';
+import { formatCurrency } from '../utils/formatters';
 
 /**
  * The sheet itself, used for the on-screen preview and for printing.
@@ -25,6 +27,7 @@ const WeightSheetPreview = ({
   showVol,
   showCharge,
   minCharge,
+  ratePerKg,
   forPrint = false,
 }) => {
   const filled = mode === 'enter';
@@ -38,6 +41,11 @@ const WeightSheetPreview = ({
   const computed = rows.map((row) => computeRow(row, minCharge));
   const totals = sheetTotals(computed);
   const totalValue = showCharge ? totals.chargeable : totals.actual;
+  const rate = toNumber(ratePerKg);
+  const totalCost =
+    filled && totals.hasData && rate !== null
+      ? formatCurrency(totals.chargeable * rate)
+      : '';
 
   let totalLabel = 'Total -';
   if (filled) totalLabel = showCharge ? 'Total chargeable (kg) -' : 'Total actual (kg) -';
@@ -83,7 +91,7 @@ const WeightSheetPreview = ({
                   )}
                   {showCharge && (
                     <td>
-                      {filled && result.chargeable !== null ? result.chargeable.toFixed(2) : ''}
+                      {filled && result.chargeable !== null ? String(result.chargeable) : ''}
                     </td>
                   )}
                 </tr>
@@ -93,12 +101,16 @@ const WeightSheetPreview = ({
             <tr className={filled ? styles.rowFilled : styles.rowPen}>
               <td colSpan={labelSpan} className={styles.footLabel}>{totalLabel}</td>
               <td colSpan={valueSpan} className={styles.footValue}>
-                {filled && totals.hasData ? totalValue.toFixed(2) : ''}
+                {filled && totals.hasData
+                  ? showCharge
+                    ? String(totalValue)
+                    : totalValue.toFixed(2)
+                  : ''}
               </td>
             </tr>
             <tr className={filled ? styles.rowFilled : styles.rowPen}>
-              <td colSpan={labelSpan} className={styles.footLabel}>Cost -</td>
-              <td colSpan={valueSpan} className={styles.footValue} />
+              <td colSpan={labelSpan} className={styles.footLabel}>Total cost -</td>
+              <td colSpan={valueSpan} className={styles.footValue}>{totalCost}</td>
             </tr>
           </tbody>
         </table>
