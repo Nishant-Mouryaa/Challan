@@ -19,7 +19,8 @@ export const SETTINGS_COLUMNS =
 
 export const CARD_COLUMNS =
   'client_id, client_code, billing_name, billing_address, billing_state, gstin, ' +
-  'fuel_surcharge_pct, slab_kg, min_charge, rates, products, series_products, ' +
+  'fuel_surcharge_pct, fuel_policy_version, slab_kg, min_charge, ' +
+  'rates, products, series_products, ' +
   'updated_at';
 
 const SHIPMENT_COLUMNS =
@@ -511,7 +512,7 @@ export function toInvoiceDetail(row, lines) {
       courierProvider: line.courier_provider || 'DTDC',
       sourceType: line.source_type || 'dtdc',
       fuelApplicable: Boolean(line.fuel_applicable),
-      fuelPct: Number(line.fuel_pct || 30),
+      fuelPct: Number(line.fuel_pct ?? 30),
       fuelAmount: Number(line.fuel_amount || 0),
       oda: Number(line.oda_amount || 0),
       riskSurcharge: Number(line.risk_surcharge || 0),

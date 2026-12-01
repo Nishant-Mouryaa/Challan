@@ -106,16 +106,108 @@ export function normalizeProducts(row) {
 export const cardHasRates = (row) =>
   Object.values(normalizeProducts(row)).some(hasRates);
 
+export const DEFAULT_FUEL_SURCHARGE_PCT = 30;
+export const EXPLICIT_FUEL_POLICY_VERSION = 2;
+
+/**
+ * Resolve a database rate card's effective fuel percentage.
+ *
+ * Legacy zero values represent the old 30% default; version 2
+ * cards use zero as an explicit no-fuel setting.
+ */
+export function effectiveFuelPct(row = {}) {
+  const raw = row?.fuel_surcharge_pct;
+
+  if (raw === '' || raw === null || raw === undefined) {
+    return DEFAULT_FUEL_SURCHARGE_PCT;
+  }
+
+  const percentage = Number(raw);
+
+  if (
+    !Number.isFinite(percentage) ||
+    percentage < 0 ||
+    percentage > 100
+  ) {
+    throw new Error('Fuel surcharge must be between 0 and 100%.');
+  }
+
+  if (
+    percentage === 0 &&
+    Number(row?.fuel_policy_version || 1) <
+      EXPLICIT_FUEL_POLICY_VERSION
+  ) {
+    return DEFAULT_FUEL_SURCHARGE_PCT;
+  }
+
+  return percentage;
+}
+
+/**
+ * Normalize fuel input from new forms while preserving the legacy
+ * meaning of zero from older open browser tabs.
+ */
+export function cleanFuelPolicy(input = {}) {
+  const version = input.fuelPolicyVersion;
+
+  if (
+    version !== undefined &&
+    version !== 1 &&
+    version !== EXPLICIT_FUEL_POLICY_VERSION
+  ) {
+    throw new Error('Unsupported fuel policy version. Reload the page.');
+  }
+
+  const raw = input.fuelSurchargePct;
+
+  if (
+    raw !== undefined &&
+    raw !== null &&
+    typeof raw !== 'number' &&
+    typeof raw !== 'string'
+  ) {
+    throw new Error('Fuel surcharge must be a number.');
+  }
+
+  const missing =
+    raw === undefined ||
+    raw === null ||
+    (typeof raw === 'string' && raw.trim() === '');
+  let percentage = missing
+    ? DEFAULT_FUEL_SURCHARGE_PCT
+    : Number(raw);
+
+  if (
+    !Number.isFinite(percentage) ||
+    percentage < 0 ||
+    percentage > 100
+  ) {
+    throw new Error('Fuel surcharge must be between 0 and 100%.');
+  }
+
+  percentage = Math.round(percentage * 100) / 100;
+
+  if (
+    version !== EXPLICIT_FUEL_POLICY_VERSION &&
+    percentage === 0
+  ) {
+    percentage = DEFAULT_FUEL_SURCHARGE_PCT;
+  }
+
+  return {
+    fuelSurchargePct: percentage,
+    fuelPolicyVersion: EXPLICIT_FUEL_POLICY_VERSION,
+  };
+}
+
 /* DB row -> the shape the pricing functions use. */
 export function normalizeCard(row) {
-  const fuel = Number(row?.fuel_surcharge_pct);
-
   return {
     products: normalizeProducts(row),
     seriesProducts: row?.series_products || {},
     defaultProduct: 'doc_normal',
     minCharge: Number(row?.min_charge) || 0,
-    fuelPct: fuel > 0 ? fuel : 30,
+    fuelPct: effectiveFuelPct(row),
   };
 }
 

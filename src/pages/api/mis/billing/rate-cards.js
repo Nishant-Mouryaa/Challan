@@ -9,6 +9,9 @@ import {
   cleanProducts,
   cleanSeriesProducts,
   normalizeProducts,
+  effectiveFuelPct,
+  cleanFuelPolicy,
+  EXPLICIT_FUEL_POLICY_VERSION,
 } from '../../../../lib/misRatePlans';
 
 const toCard = (row) =>
@@ -18,7 +21,8 @@ const toCard = (row) =>
     billingAddress: row.billing_address,
     billingState: row.billing_state,
     gstin: row.gstin,
-    fuelSurchargePct: Number(row.fuel_surcharge_pct),
+    fuelSurchargePct: effectiveFuelPct(row),
+    fuelPolicyVersion: EXPLICIT_FUEL_POLICY_VERSION,
     slabKg: Number(row.slab_kg),
     minCharge: Number(row.min_charge),
     // Old zone-only cards come back as "Normal documents".
@@ -87,13 +91,16 @@ export default withMisWorkspace(
 
     const seriesProducts = cleanSeriesProducts(body.seriesProducts);
 
-    const fuel = Number(body.fuelSurchargePct ?? 0);
+    let fuelPolicy;
+
+    try {
+      fuelPolicy = cleanFuelPolicy(body);
+    } catch (error) {
+      throw apiError(400, error.message);
+    }
+
     const slab = Number(products.doc_normal?.slabKg ?? 0.5);
     const min = Number(body.minCharge ?? 0);
-
-    if (!Number.isFinite(fuel) || fuel < 0 || fuel > 100) {
-      throw apiError(400, 'Fuel surcharge must be between 0 and 100%.');
-    }
 
     if (!Number.isFinite(slab) || slab <= 0 || slab > 100) {
       throw apiError(400, 'Slab weight must be more than 0 and up to 100 kg.');
@@ -130,7 +137,8 @@ export default withMisWorkspace(
           billing_address: text(body.billingAddress, 'Billing address', 400),
           billing_state: text(body.billingState, 'Billing state', 80),
           gstin,
-          fuel_surcharge_pct: fuel,
+          fuel_surcharge_pct: fuelPolicy.fuelSurchargePct,
+          fuel_policy_version: fuelPolicy.fuelPolicyVersion,
           slab_kg: slab,
           min_charge: min,
           // Keep the old column in step so older code still sees document rates.

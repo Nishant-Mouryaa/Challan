@@ -11,6 +11,8 @@ import {
   PRODUCTS,
   SERIES_LABELS,
   priceFreight,
+  DEFAULT_FUEL_SURCHARGE_PCT,
+  EXPLICIT_FUEL_POLICY_VERSION,
 } from '../lib/misRatePlans';
 
 import s from '../styles/misBilling.module.css';
@@ -98,7 +100,8 @@ const emptyCard = () => ({
   billingAddress: '',
   billingState: '',
   gstin: '',
-  fuelSurchargePct: 0,
+  fuelSurchargePct: DEFAULT_FUEL_SURCHARGE_PCT,
+  fuelPolicyVersion: EXPLICIT_FUEL_POLICY_VERSION,
   minCharge: 0,
   products: {},
   seriesProducts: {},
@@ -456,7 +459,11 @@ function RateCardsTab({ clients, onSaved, onError }) {
     try {
       const result = await requestJson(
         '/api/mis/billing/rate-cards',
-        sendJson('PUT', { ...form, clientId: selectedId })
+        sendJson('PUT', {
+          ...form,
+          clientId: selectedId,
+          fuelPolicyVersion: EXPLICIT_FUEL_POLICY_VERSION,
+        })
       );
 
       onSaved(selectedId, result.card);
@@ -627,7 +634,18 @@ function RateCardsTab({ clients, onSaved, onError }) {
               ))}
               <label className={s.field}>
                 Fuel surcharge (%)
-                <input type="number" min="0" max="100" step="0.01" value={form.fuelSurchargePct ?? 0} onChange={set('fuelSurchargePct')} />
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  required
+                  value={
+                    form.fuelSurchargePct ??
+                    DEFAULT_FUEL_SURCHARGE_PCT
+                  }
+                  onChange={set('fuelSurchargePct')}
+                />
               </label>
               <label className={s.field}>
                 Minimum charge per consignment (₹)
@@ -635,7 +653,7 @@ function RateCardsTab({ clients, onSaved, onError }) {
               </label>
             </div>
             <p className={s.hint} style={{ marginTop: 10 }}>
-              Leave fuel surcharge at 0 to use 30%.
+              New rate cards default to 30%. Enter the percentage agreed in the contract, or enter 0 for no fuel surcharge. Fuel is calculated on freight only and is selected per consignment during invoice preparation.
             </p>
           </section>
 
@@ -869,6 +887,7 @@ function NewInvoiceTab({ clients, ratedCount, onCreated, onError, onGoRates }) {
             <input
               type="checkbox"
               checked={preview.lines.length > 0 && preview.lines.every((line) => line.fuelApplicable)}
+              disabled={Number(preview.fuelSurchargePct) === 0}
               onChange={(e) => {
                 const enabled = e.target.checked;
                 setPreview((current) => {
@@ -903,7 +922,7 @@ function NewInvoiceTab({ clients, ratedCount, onCreated, onError, onGoRates }) {
                   <td><input type="number" step="0.01" aria-label="ODA" value={line.oda || 0} onChange={(e) => updateLine(line.lineKey, 'oda', e.target.value)} /></td>
                   <td><input type="number" step="0.01" aria-label="Risk surcharge" value={line.riskSurcharge || 0} onChange={(e) => updateLine(line.lineKey, 'riskSurcharge', e.target.value)} /></td>
                   <td><input type="number" step="0.01" aria-label="Miscellaneous charges" value={line.misc || 0} onChange={(e) => updateLine(line.lineKey, 'misc', e.target.value)} /></td>
-                  <td><input type="checkbox" aria-label={`Apply fuel surcharge to ${line.consignmentNo}`} checked={Boolean(line.fuelApplicable)} onChange={(e) => updateLine(line.lineKey, 'fuelApplicable', e.target.checked)} /></td>
+                  <td><input type="checkbox" aria-label={`Apply fuel surcharge to ${line.consignmentNo}`} checked={Boolean(line.fuelApplicable)} disabled={Number(preview.fuelSurchargePct) === 0} onChange={(e) => updateLine(line.lineKey, 'fuelApplicable', e.target.checked)} /></td>
                 </tr>
               ))}</tbody>
             </table>
