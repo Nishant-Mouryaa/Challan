@@ -1,3 +1,5 @@
+import { cleanZonePolicy } from './misContractZones.mjs';
+
 /* =========================================================
    MIS RATE PLANS
 
@@ -13,12 +15,22 @@
    ========================================================= */
 
 // Same keys as ZONES in misBilling.js so existing cards keep working.
-export const ZONE_KEYS = ['local', 'state', 'special', 'metro', 'roi'];
+export const ZONE_KEYS = [
+  'local',
+  'state',
+  'regional',
+  'within_zone',
+  'special',
+  'metro',
+  'roi',
+];
 
 export const ZONE_LABELS = {
   local: 'Local',
-  state: 'Regional',
-  special: 'Zonal',
+  state: 'Regional (legacy same-state)',
+  regional: 'Regional',
+  within_zone: 'Within Zone',
+  special: 'Special / Zonal',
   metro: 'Metro',
   roi: 'Rest of India',
 };
@@ -208,6 +220,7 @@ export function normalizeCard(row) {
     defaultProduct: 'doc_normal',
     minCharge: Number(row?.min_charge) || 0,
     fuelPct: effectiveFuelPct(row),
+    zonePolicy: cleanZonePolicy(row?.zone_policy),
   };
 }
 

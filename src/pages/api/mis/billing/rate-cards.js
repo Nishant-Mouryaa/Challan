@@ -13,6 +13,7 @@ import {
   cleanFuelPolicy,
   EXPLICIT_FUEL_POLICY_VERSION,
 } from '../../../../lib/misRatePlans';
+import { cleanZonePolicy } from '../../../../lib/misContractZones.mjs';
 
 const toCard = (row) =>
   row && {
@@ -23,6 +24,7 @@ const toCard = (row) =>
     gstin: row.gstin,
     fuelSurchargePct: effectiveFuelPct(row),
     fuelPolicyVersion: EXPLICIT_FUEL_POLICY_VERSION,
+    zonePolicy: cleanZonePolicy(row.zone_policy),
     slabKg: Number(row.slab_kg),
     minCharge: Number(row.min_charge),
     // Old zone-only cards come back as "Normal documents".
@@ -99,6 +101,14 @@ export default withMisWorkspace(
       throw apiError(400, error.message);
     }
 
+    let zonePolicy;
+
+    try {
+      zonePolicy = cleanZonePolicy(body.zonePolicy);
+    } catch (error) {
+      throw apiError(400, error.message);
+    }
+
     const slab = Number(products.doc_normal?.slabKg ?? 0.5);
     const min = Number(body.minCharge ?? 0);
 
@@ -126,6 +136,47 @@ export default withMisWorkspace(
     if (clientError) throw clientError;
     if (!client) throw apiError(404, 'Client not found.');
 
+    if (zonePolicy.version === 2) {
+      const { data: settings, error: settingsError } = await supabase
+        .from('mis_billing_settings')
+        .select('origin_city')
+        .eq('workspace_id', workspaceId)
+        .maybeSingle();
+
+      if (settingsError) throw settingsError;
+
+      const originCity = String(settings?.origin_city || '')
+        .normalize('NFKC')
+        .trim()
+        .toUpperCase();
+
+      if (!['MUMBAI', 'BOMBAY'].includes(originCity)) {
+        throw apiError(
+          400,
+          'Set the billing origin city to Mumbai before enabling this coverage model.'
+        );
+      }
+    }
+
+    const { data: existingCard, error: existingCardError } = await supabase
+      .from('mis_client_rate_cards')
+      .select('zone_policy')
+      .eq('workspace_id', workspaceId)
+      .eq('client_id', body.clientId)
+      .maybeSingle();
+
+    if (existingCardError) throw existingCardError;
+
+    if (
+      existingCard?.zone_policy?.version === 2 &&
+      zonePolicy.version !== 2
+    ) {
+      throw apiError(
+        409,
+        'This card uses six-zone coverage. Reload the billing page before saving.'
+      );
+    }
+
     const { data, error } = await supabase
       .from('mis_client_rate_cards')
       .upsert(
@@ -139,6 +190,7 @@ export default withMisWorkspace(
           gstin,
           fuel_surcharge_pct: fuelPolicy.fuelSurchargePct,
           fuel_policy_version: fuelPolicy.fuelPolicyVersion,
+          zone_policy: zonePolicy,
           slab_kg: slab,
           min_charge: min,
           // Keep the old column in step so older code still sees document rates.

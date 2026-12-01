@@ -14,6 +14,10 @@ import {
   DEFAULT_FUEL_SURCHARGE_PCT,
   EXPLICIT_FUEL_POLICY_VERSION,
 } from '../lib/misRatePlans';
+import {
+  CONTRACT_ZONES,
+  DEFAULT_CONTRACT_ZONE_POLICY,
+} from '../lib/misContractZones.mjs';
 
 import s from '../styles/misBilling.module.css';
 
@@ -105,6 +109,7 @@ const emptyCard = () => ({
   minCharge: 0,
   products: {},
   seriesProducts: {},
+  zonePolicy: { version: 1 },
 });
 
 const TABS = [
@@ -399,6 +404,34 @@ function RateCardsTab({ clients, onSaved, onError }) {
   const def = PRODUCTS[productKey];
   const plan = form.products?.[productKey] || {};
   const isSlab = def.method === 'slab';
+  const sixZone = form.zonePolicy?.version === 2;
+  const visibleZones = sixZone ? CONTRACT_ZONES : ZONES;
+
+  const updateZonePolicy = (change) =>
+    setForm((current) => ({
+      ...current,
+      zonePolicy: {
+        ...current.zonePolicy,
+        ...change,
+      },
+    }));
+
+  const coverageList = (key, label) => (
+    <label className={`${s.field} ${s.wide}`}>
+      {label}
+      <textarea
+        value={(form.zonePolicy?.[key] || []).join('\n')}
+        onChange={(event) =>
+          updateZonePolicy({
+            [key]: event.target.value
+              .split('\n')
+              .map((value) => value.trim())
+              .filter(Boolean),
+          })
+        }
+      />
+    </label>
+  );
 
   const choose = (client) => {
     setSelectedId(client.id);
@@ -441,16 +474,27 @@ function RateCardsTab({ clients, onSaved, onError }) {
         seriesProducts: clone(source.card.seriesProducts || {}),
         fuelSurchargePct: source.card.fuelSurchargePct,
         minCharge: source.card.minCharge,
+        zonePolicy: clone(source.card.zonePolicy || { version: 1 }),
       }));
     }
   };
 
-  const useBrukerTemplate = () =>
-    setForm((f) => ({
-      ...f,
+  const useBrukerTemplate = () => {
+    if (form.zonePolicy?.version === 2) {
+      onError(
+        new Error(
+          'The existing Bruker template uses legacy zones. Enter separately approved Regional and Within Zone rates for this six-zone card.'
+        )
+      );
+      return;
+    }
+
+    setForm((current) => ({
+      ...current,
       products: clone(BRUKER_TEMPLATE.products),
       fuelSurchargePct: BRUKER_TEMPLATE.fuelSurchargePct,
     }));
+  };
 
   const save = async (event) => {
     event.preventDefault();
@@ -526,6 +570,105 @@ function RateCardsTab({ clients, onSaved, onError }) {
               consignments are listed as unrated instead of billed.
             </p>
 
+            <section className={s.card}>
+              <h2>Contract destination coverage</h2>
+
+              {!sixZone ? (
+                <>
+                  <p className={s.hint}>
+                    This card uses legacy same-state classification. Enable
+                    six-zone coverage to price Regional and Within Zone
+                    separately. Existing same-state rates will be retained
+                    but will not be automatically assigned to the new zones.
+                  </p>
+
+                  <button
+                    type="button"
+                    className={s.secondary}
+                    onClick={() => {
+                      const confirmed = window.confirm(
+                        'Switch this card to six-zone coverage? You must enter separate Regional and Within Zone rates. Issued invoices will not change.'
+                      );
+
+                      if (!confirmed) return;
+
+                      setForm((current) => ({
+                        ...current,
+                        zonePolicy: clone(
+                          DEFAULT_CONTRACT_ZONE_POLICY
+                        ),
+                      }));
+                    }}
+                  >
+                    Enable six-zone coverage
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className={s.warn}>
+                    Enter separate Regional and Within Zone rates below.
+                    Legacy same-state rates are not used by this coverage
+                    model.
+                  </p>
+
+                  <div className={s.grid}>
+                    {coverageList(
+                      'localCities',
+                      'Local cities — one per line'
+                    )}
+                    {coverageList(
+                      'regionalCities',
+                      'Regional cities — one per line'
+                    )}
+                    {coverageList(
+                      'withinZoneCities',
+                      'Within Zone cities — one per line'
+                    )}
+                    {coverageList(
+                      'withinZoneStates',
+                      'Within Zone states — one per line'
+                    )}
+
+                    <label className={`${s.field} ${s.wide}`}>
+                      Exact-PIN exceptions — one PIN,zone pair per line
+                      <textarea
+                        placeholder="Use zone keys: local, regional, within_zone, special, metro, roi"
+                        value={Object.entries(
+                          form.zonePolicy.pincodeZones || {}
+                        )
+                          .map(([pin, zone]) => `${pin},${zone}`)
+                          .join('\n')}
+                        onChange={(event) => {
+                          const entries = event.target.value
+                            .split('\n')
+                            .filter((line) => line.trim())
+                            .map((line) => {
+                              const [pin = '', ...rest] =
+                                line.split(',');
+                              return [
+                                pin.trim(),
+                                rest.join(',').trim(),
+                              ];
+                            });
+
+                          updateZonePolicy({
+                            pincodeZones: Object.fromEntries(entries),
+                          });
+                        }}
+                      />
+                    </label>
+                  </div>
+
+                  <p className={s.hint}>
+                    Exact-PIN exceptions take priority over city names.
+                    Unlisted Maharashtra destinations require coverage
+                    review. Metro cities remain configured in the billing
+                    profile.
+                  </p>
+                </>
+              )}
+            </section>
+
             <nav className={s.tabs} aria-label="Products">
               {Object.entries(PRODUCTS).map(([key, product]) => (
                 <button
@@ -562,7 +705,7 @@ function RateCardsTab({ clients, onSaved, onError }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {ZONES.map(({ key, label }) => (
+                  {visibleZones.map(({ key, label }) => (
                     <tr key={key}>
                       <td>{label}</td>
                       {(isSlab ? ['first', 'extra'] : ['perKg']).map((field) => (
@@ -763,7 +906,8 @@ function NewInvoiceTab({ clients, ratedCount, onCreated, onError, onGoRates }) {
           const zone = classifyZone(
             { city: updated.destinationCity, state: updated.destinationState, pincode: updated.destinationPincode },
             { city: current.pricing.originCity, state: current.pricing.originState, pincode: current.pricing.originPincode },
-            current.pricing.metroCities
+            current.pricing.metroCities,
+            current.pricing.card.zonePolicy
           );
           const { freightPaise: paise } = priceFreight(
             current.pricing.card,
@@ -771,8 +915,16 @@ function NewInvoiceTab({ clients, ratedCount, onCreated, onError, onGoRates }) {
             zone,
             updated.weightKg
           );
-          if (paise !== null) updated.freight = paise / 100;
           updated.zone = zone;
+          updated.pricingError = !zone
+            ? 'Destination coverage needs review.'
+            : paise === null
+              ? 'No applicable rate on this contract.'
+              : '';
+
+          if (!updated.pricingError) {
+            updated.freight = paise / 100;
+          }
         }
         return updated;
       });
@@ -927,6 +1079,20 @@ function NewInvoiceTab({ clients, ratedCount, onCreated, onError, onGoRates }) {
               ))}</tbody>
             </table>
           </div>
+          {preview.lines.some((line) => line.pricingError) && (
+            <div className={s.warn} role="alert">
+              <strong>Resolve pricing exceptions before issuing:</strong>
+              <ul>
+                {preview.lines
+                  .filter((line) => line.pricingError)
+                  .map((line) => (
+                    <li key={line.lineKey}>
+                      {line.consignmentNo}: {line.pricingError}
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          )}
           <p className={s.hint}>All shipment rows are editable before invoice creation. Changing weight or destination recalculates freight using the selected client's DTDC rate card unless you manually override freight.</p>
           <div className={s.totals}>
             <div><span>Freight</span><span>{inr(t.freight)}</span></div>
@@ -936,7 +1102,7 @@ function NewInvoiceTab({ clients, ratedCount, onCreated, onError, onGoRates }) {
             <div><span>CGST ({preview.gstRate / 2}%)</span><span>{inr(t.cgst)}</span></div><div><span>SGST ({preview.gstRate / 2}%)</span><span>{inr(t.sgst)}</span></div>
             <div><span>Round off</span><span>{inr(t.roundOff)}</span></div><div className={s.grand}><span>Grand total</span><span>₹ {inr(t.total)}</span></div>
           </div>
-          <div className={s.actions}><button className={s.primary} disabled={Boolean(busy) || !preview.lines.length} onClick={create}>{busy === 'create' ? 'Creating…' : `Create invoice (${preview.lines.length} consignments)`}</button></div>
+          <div className={s.actions}><button className={s.primary} disabled={Boolean(busy) || !preview.lines.length || preview.lines.some((line) => line.pricingError)} onClick={create}>{busy === 'create' ? 'Creating…' : `Create invoice (${preview.lines.length} consignments)`}</button></div>
         </section>
       )}
     </>

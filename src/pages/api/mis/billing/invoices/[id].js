@@ -8,8 +8,14 @@ import {
 } from '../../../../../lib/misApi';
 import { toInvoiceDetail } from '../../../../../lib/misBillingApi';
 import { ZONES } from '../../../../../lib/misBilling';
+import { CONTRACT_ZONES } from '../../../../../lib/misContractZones.mjs';
 
-const zoneLabel = Object.fromEntries(ZONES.map((z) => [z.key, z.label]));
+const zoneLabel = Object.fromEntries(
+  [...ZONES, ...CONTRACT_ZONES].map(({ key, label }) => [
+    key,
+    label,
+  ])
+);
 
 async function loadInvoice(supabase, workspaceId, id) {
   const { data: invoice, error } = await supabase

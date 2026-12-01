@@ -1,9 +1,24 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const source = await readFile(
-  new URL('../src/lib/misRatePlans', import.meta.url),
+const ratePlansUrl = new URL(
+  '../src/lib/misRatePlans',
+  import.meta.url
+);
+
+let source = await readFile(
+  ratePlansUrl,
   'utf8'
+);
+
+const zoneModuleUrl = new URL(
+  '../src/lib/misContractZones.mjs',
+  import.meta.url
+).href;
+
+source = source.replace(
+  /(['"])\.\/misContractZones\.mjs\1/g,
+  JSON.stringify(zoneModuleUrl)
 );
 
 const {

@@ -1,4 +1,5 @@
 import { PRODUCTS, priceFreight } from './misRatePlans';
+import { classifyContractZone } from './misContractZones.mjs';
 
 /* =========================================================
    MIS BILLING CALCULATIONS
@@ -47,7 +48,7 @@ export const fromPaise = (paise) => paise / 100;
    ZONE
    --------------------------------------------------------- */
 
-export function classifyZone(destination, origin, metroCities) {
+function classifyLegacyZone(destination, origin, metroCities) {
   const city = normalize(destination.city);
   const state = normalize(destination.state);
   const pin = String(destination.pincode || '').replace(/\D/g, '');
@@ -79,6 +80,31 @@ export function classifyZone(destination, origin, metroCities) {
   if (SPECIAL_STATES.has(state)) return 'special';
 
   return 'roi';
+}
+
+export function classifyZone(
+  destination,
+  origin,
+  metroCities,
+  zonePolicy
+) {
+  if (
+    zonePolicy &&
+    zonePolicy.version !== 1 &&
+    zonePolicy.version !== 2
+  ) {
+    throw new Error('Unsupported zone policy version.');
+  }
+
+  if (zonePolicy?.version === 2) {
+    return classifyContractZone(
+      destination,
+      metroCities,
+      zonePolicy
+    );
+  }
+
+  return classifyLegacyZone(destination, origin, metroCities);
 }
 
 /* ---------------------------------------------------------
@@ -148,8 +174,20 @@ export function priceShipments(shipments, card, settings) {
         pincode: shipment.destination_pincode,
       },
       origin,
-      settings.metro_cities
+      settings.metro_cities,
+      card.zonePolicy
     );
+
+    if (!zone) {
+      unrated.push({
+        shipmentId: shipment.id,
+        consignmentNo: shipment.consignment_no,
+        zone: null,
+        reason:
+          'Destination coverage needs review. Configure the contract city/state mapping or an exact-PIN exception.',
+      });
+      continue;
+    }
 
     // `card` is the normalised card (see normalizeCard in misRatePlans.js).
     const { product, freightPaise } = priceFreight(

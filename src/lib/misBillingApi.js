@@ -20,7 +20,7 @@ export const SETTINGS_COLUMNS =
 export const CARD_COLUMNS =
   'client_id, client_code, billing_name, billing_address, billing_state, gstin, ' +
   'fuel_surcharge_pct, fuel_policy_version, slab_kg, min_charge, ' +
-  'rates, products, series_products, ' +
+  'rates, products, series_products, zone_policy, ' +
   'updated_at';
 
 const SHIPMENT_COLUMNS =
@@ -247,8 +247,17 @@ export async function buildInvoiceDraft(
     const zone = classifyZone(
       { city: destinationCity, state: destinationState, pincode: destinationPincode },
       { city: settings.origin_city, state: settings.origin_state, pincode: settings.origin_pincode },
-      settings.metro_cities
+      settings.metro_cities,
+      pricingCard.zonePolicy
     );
+
+    if (!zone) {
+      throw apiError(
+        400,
+        `Destination coverage needs review for external consignment ${consignmentNo}.`
+      );
+    }
+
     // External AWBs do not follow DTDC series letters: use the chosen
     // product, otherwise the card's default.
     const { product, freightPaise } = priceFreight(
@@ -413,8 +422,31 @@ export function applyInvoiceLineEdits(draft, submittedLines) {
     const submittedFreight = money(input.freight, 'Freight');
     let freightPaise = submittedFreight;
     let zone = base.zone;
-    if (weightChanged && submittedFreight === Number(base.freightPaise)) {
-      zone = classifyZone(destination, { city: draft.settings.origin_city, state: draft.settings.origin_state, pincode: draft.settings.origin_pincode }, draft.settings.metro_cities);
+
+    if (weightChanged) {
+      zone = classifyZone(
+        destination,
+        {
+          city: draft.settings.origin_city,
+          state: draft.settings.origin_state,
+          pincode: draft.settings.origin_pincode,
+        },
+        draft.settings.metro_cities,
+        draft.pricingCard.zonePolicy
+      );
+
+      if (!zone) {
+        throw apiError(
+          400,
+          `Destination coverage needs review for ${consignmentNo}.`
+        );
+      }
+    }
+
+    if (
+      weightChanged &&
+      submittedFreight === Number(base.freightPaise)
+    ) {
       freightPaise = priceFreight(draft.pricingCard, { product, consignmentNo }, zone, weight).freightPaise;
       if (freightPaise === null) throw apiError(400, `No ${zone} rate for ${PRODUCTS[product]?.label || product} exists for ${consignmentNo}.`);
     }
