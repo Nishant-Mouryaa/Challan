@@ -2,7 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Head from 'next/head';
 
 import MainLayout from '../components/Layout/MainLayout';
-import { calculateCashBookingPrice } from '../lib/cashBookingRateCard.mjs';
+import {
+  calculateCashBookingPrice,
+  getDocumentWeightBands,
+} from '../lib/cashBookingRateCard.mjs';
 import styles from '../styles/cashRateCard.module.css';
 
 const STORAGE_KEY = 'cash-booking-rate-card:v1';
@@ -63,10 +66,14 @@ function createEmptyCard() {
   return {
     schemaVersion: 2,
     title: 'Cash Booking Rate Card',
+    zoneLabels: Object.fromEntries(
+      ZONES.map((zone) => [zone.key, zone.label])
+    ),
     businessName: '',
     phone: '',
     origin: '',
     effectiveDate: '',
+    rateTableMaxKg: '3',
     fuelSurchargePct: '0',
     minCharge: '',
     taxNote: 'Taxes and other applicable charges: confirm at booking.',
@@ -92,6 +99,7 @@ function normalizeCard(value) {
     'phone',
     'origin',
     'effectiveDate',
+    'rateTableMaxKg',
     'fuelSurchargePct',
     'minCharge',
     'taxNote',
@@ -103,6 +111,14 @@ function normalizeCard(value) {
     if (value[field] !== undefined && value[field] !== null) {
       card[field] = String(value[field]);
     }
+  });
+
+  ZONES.forEach((zone) => {
+    const savedLabel = value.zoneLabels?.[zone.key];
+    card.zoneLabels[zone.key] =
+      typeof savedLabel === 'string' && savedLabel.trim()
+        ? savedLabel.trim().slice(0, 50)
+        : zone.label;
   });
 
   SERVICES.forEach((service) => {
@@ -150,6 +166,12 @@ const formatMoney = (value) =>
     maximumFractionDigits: 2,
   }).format(Number(value) || 0);
 
+function getWeightBandLabel(bands, index) {
+  const upper = formatWeight(bands[index]);
+  if (index === 0) return `Up to ${upper} kg`;
+  return `>${formatWeight(bands[index - 1])} to ${upper} kg`;
+}
+
 function validateCard(card) {
   const fuelPct = Number(card.fuelSurchargePct);
   if (!hasNumber(card.fuelSurchargePct) || fuelPct > 100) {
@@ -158,6 +180,15 @@ function validateCard(card) {
 
   if (card.minCharge !== '' && !hasNumber(card.minCharge)) {
     return 'Minimum consignment charge must be zero or more.';
+  }
+
+  const maxTableWeight = Number(card.rateTableMaxKg);
+  if (
+    !hasNumber(card.rateTableMaxKg) ||
+    maxTableWeight <= 0 ||
+    maxTableWeight > 20
+  ) {
+    return 'Document table limit must be greater than 0 and no more than 20 kg.';
   }
 
   for (const service of SERVICES) {
@@ -183,6 +214,14 @@ function validateCard(card) {
     }
     if (step > 10000) {
       return `${service.label}: ${service.stepLabel.toLowerCase()} must not exceed 10,000.`;
+    }
+    if (
+      service.kind === 'slab' &&
+      Math.floor(
+        Math.round((maxTableWeight / step) * 1e6) / 1e6
+      ) > 100
+    ) {
+      return `${service.label}: lower the table limit or increase the slab size so the printed table stays under 100 rows.`;
     }
 
     for (const zone of ZONES) {
@@ -275,6 +314,15 @@ export default function CashRateCardPage() {
     setNotice('');
   };
 
+  const updateZoneLabel = (zoneKey, value) => {
+    setCard((current) => ({
+      ...current,
+      zoneLabels: { ...current.zoneLabels, [zoneKey]: value },
+    }));
+    setSaved(false);
+    setNotice('');
+  };
+
   const updateRate = (serviceKey, zoneKey, field, value) => {
     setCard((current) => ({
       ...current,
@@ -296,6 +344,10 @@ export default function CashRateCardPage() {
   const exampleService = SERVICES.find(
     (service) => service.key === example.service
   );
+  const displayZones = ZONES.map((zone) => ({
+    ...zone,
+    label: card.zoneLabels[zone.key] || zone.label,
+  }));
   const calculation = useMemo(
     () =>
       calculateCashBookingPrice(card, exampleService, example.zone, example.weight),
@@ -424,6 +476,19 @@ export default function CashRateCardPage() {
                 onChange={(event) => updateField('effectiveDate', event.target.value)}
               />
             </label>
+            <label className={styles.field}>
+              Print document rates through (kg)
+              <input
+                type="number"
+                min="0.01"
+                max="20"
+                step="0.25"
+                value={card.rateTableMaxKg}
+                onChange={(event) =>
+                  updateField('rateTableMaxKg', event.target.value)
+                }
+              />
+            </label>
           </div>
         </section>
 
@@ -436,8 +501,33 @@ export default function CashRateCardPage() {
             <p>
               Amounts are in INR. For documents, each band is the full price up
               to that weight—not an amount added to the previous band. Leave a
-              zone blank if you need to quote it separately.
+              location blank if you need to quote it separately.
             </p>
+          </div>
+
+          <div className={styles.locationSetup}>
+            <h3>Destination / location columns</h3>
+            <p>
+              Rename a column to a destination such as Hyderabad. The prices
+              entered for that column will appear under this name on the printout.
+            </p>
+            <div className={styles.fields}>
+              {displayZones.map((zone) => (
+                <label className={styles.field} key={zone.key}>
+                  {zone.label === ZONES.find((item) => item.key === zone.key)?.label
+                    ? `${zone.label} column`
+                    : `Column name (${ZONES.find((item) => item.key === zone.key)?.label})`}
+                  <input
+                    type="text"
+                    maxLength="50"
+                    value={card.zoneLabels[zone.key]}
+                    onChange={(event) =>
+                      updateZoneLabel(zone.key, event.target.value)
+                    }
+                  />
+                </label>
+              ))}
+            </div>
           </div>
 
           {SERVICES.map((service) => (
@@ -481,7 +571,7 @@ export default function CashRateCardPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {ZONES.map((zone) => {
+                    {displayZones.map((zone) => {
                       const rate = card.rates[service.key][zone.key];
 
                       return (
@@ -617,7 +707,7 @@ export default function CashRateCardPage() {
                   setExample((current) => ({ ...current, zone: event.target.value }))
                 }
               >
-                {ZONES.map((zone) => (
+                {displayZones.map((zone) => (
                   <option value={zone.key} key={zone.key}>
                     {zone.label}
                   </option>
@@ -702,86 +792,127 @@ export default function CashRateCardPage() {
           </div>
 
           <div className={styles.printIntro}>
-            Rates by service and destination zone. Please confirm the exact zone
-            and chargeable weight at the time of booking.
+            Document tables show the freight price for each chargeable weight
+            band and destination. The configured fuel surcharge and applicable
+            taxes are shown separately below.
           </div>
 
-          <div className={styles.tableScroll}>
-            <table className={styles.printTable}>
-              <thead>
-                <tr>
-                  <th scope="col">Service</th>
-                  {ZONES.map((zone) => (
-                    <th scope="col" key={zone.key}>{zone.label}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {SERVICES.map((service) => (
-                  <tr key={service.key}>
-                    <th scope="row">
-                      {service.label}
-                      <small>
-                        {service.kind === 'slab'
-                          ? `Separate price up to ${card[service.stepField] || '—'} kg and ${formatWeight(
-                              Number(card[service.stepField]) * 2
-                            )} kg`
-                          : `Per kg; minimum ${card[service.stepField] || '—'} kg`}
-                      </small>
-                    </th>
-                    {ZONES.map((zone) => {
-                      const rate = card.rates[service.key][zone.key];
-                      const firstEntered = hasNumber(rate.first);
-                      const secondEntered = hasNumber(rate.second);
-                      const extraEntered = hasNumber(rate.extra);
-                      const firstBandKg = formatWeight(
-                        card[service.stepField]
-                      );
-                      const secondBandKg = formatWeight(
-                        Number(card[service.stepField]) * 2
-                      );
+          <div className={styles.printTables}>
+            {SERVICES.filter((service) => service.kind === 'slab').map(
+              (service) => {
+                const weightBands = getDocumentWeightBands(card, service);
 
-                      return (
-                        <td key={zone.key}>
-                          {service.kind === 'slab' ? (
-                            firstEntered ? (
-                              <>
-                                <span>
-                                  {formatMoney(rate.first)} up to {firstBandKg} kg
-                                </span>
-                                <span>
-                                  {secondEntered
-                                    ? `${formatMoney(rate.second)} up to ${secondBandKg} kg`
-                                    : `Up to ${secondBandKg} kg: quote`}
-                                </span>
-                                <span>
-                                  {extraEntered
-                                    ? `${formatMoney(rate.extra)} / each later ${firstBandKg} kg`
-                                    : `Above ${secondBandKg} kg: quote`}
-                                </span>
-                              </>
-                            ) : (
-                              'Quote on request'
-                            )
-                          ) : extraEntered ? (
-                            `${formatMoney(rate.extra)} / kg`
-                          ) : (
-                            'Quote on request'
+                return (
+                  <section
+                    className={styles.printRateSection}
+                    key={service.key}
+                    aria-label={`${service.label} weight rates`}
+                  >
+                    <h3>{service.label}</h3>
+                    <div className={styles.tableScroll}>
+                      <table className={styles.printTable}>
+                        <thead>
+                          <tr>
+                            <th scope="col">Weight band</th>
+                            {displayZones.map((zone) => (
+                              <th scope="col" key={zone.key}>
+                                {zone.label}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {weightBands.map((weight, index) => (
+                            <tr key={weight}>
+                              <th scope="row">
+                                {getWeightBandLabel(weightBands, index)}
+                              </th>
+                              {displayZones.map((zone) => {
+                                const price = calculateCashBookingPrice(
+                                  card,
+                                  service,
+                                  zone.key,
+                                  weight
+                                );
+
+                                return (
+                                  <td key={zone.key}>
+                                    {price
+                                      ? formatMoney(price.freight)
+                                      : 'Quote on request'}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          ))}
+                          {weightBands.length === 0 && (
+                            <tr>
+                              <td colSpan={displayZones.length + 1}>
+                                Enter a valid slab size and table limit to show
+                                weight rows.
+                              </td>
+                            </tr>
                           )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+                );
+              }
+            )}
+
+            <section
+              className={styles.printRateSection}
+              aria-label="Cargo rates"
+            >
+              <h3>Cargo rates</h3>
+              <div className={styles.tableScroll}>
+                <table className={styles.printTable}>
+                  <thead>
+                    <tr>
+                      <th scope="col">Service</th>
+                      {displayZones.map((zone) => (
+                        <th scope="col" key={zone.key}>
+                          {zone.label}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {SERVICES.filter((service) => service.kind === 'perKg').map(
+                      (service) => (
+                        <tr key={service.key}>
+                          <th scope="row">
+                            {service.label}
+                            <small>
+                              Per kg; minimum {card[service.stepField] || '—'} kg
+                            </small>
+                          </th>
+                          {displayZones.map((zone) => {
+                            const rate = card.rates[service.key][zone.key];
+                            return (
+                              <td key={zone.key}>
+                                {hasNumber(rate.extra)
+                                  ? `${formatMoney(rate.extra)} / kg`
+                                  : 'Quote on request'}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      )
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           </div>
 
           <div className={styles.printTerms}>
             <div>
               <strong>Additional charges</strong>
               <span>
-                Fuel surcharge: {Number(card.fuelSurchargePct) || 0}%
+                Fuel surcharge: {Number(card.fuelSurchargePct) || 0}% of freight
+                (additional)
                 {hasNumber(card.minCharge) && Number(card.minCharge) > 0
                   ? ` · Minimum consignment charge: ${formatMoney(card.minCharge)}`
                   : ''}

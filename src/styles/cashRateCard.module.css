@@ -123,6 +123,26 @@
   grid-column: 1 / -1;
 }
 
+.locationSetup {
+  margin-bottom: 20px;
+  padding: 14px;
+  background: var(--color-gray-50, #f8f9fa);
+  border: 1px solid var(--color-border-light, #e7eaee);
+  border-radius: 9px;
+}
+
+.locationSetup h3 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.locationSetup > p {
+  margin: 4px 0 12px;
+  color: var(--color-text-secondary, #5a6270);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
 .serviceEditor + .serviceEditor {
   margin-top: 20px;
   padding-top: 18px;
@@ -342,6 +362,15 @@
   font-size: 11px;
 }
 
+.printRateSection + .printRateSection {
+  margin-top: 14px;
+}
+
+.printRateSection h3 {
+  margin: 0 0 7px;
+  font-size: 13px;
+}
+
 .printTable th,
 .printTable td {
   padding: 10px 9px;
@@ -498,11 +527,12 @@
     border-top: 4px solid #c41e3a;
     border-radius: 0;
     box-shadow: none;
-    break-inside: avoid;
+    break-inside: auto;
   }
 
   .printHeader,
   .printTerms,
+  .printRateSection h3,
   .printTable tr {
     break-inside: avoid;
   }

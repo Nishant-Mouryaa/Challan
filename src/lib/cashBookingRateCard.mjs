@@ -1,6 +1,29 @@
 const hasNumber = (value) =>
   value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0;
 
+export function getDocumentWeightBands(card, service, maxRows = 100) {
+  const step = Number(card[service.stepField]);
+  const maxWeight = Number(card.rateTableMaxKg);
+
+  if (
+    !Number.isFinite(step) ||
+    step <= 0 ||
+    !Number.isFinite(maxWeight) ||
+    maxWeight <= 0
+  ) {
+    return [];
+  }
+
+  const rowCount = Math.min(
+    maxRows,
+    Math.floor(Math.round((maxWeight / step) * 1e6) / 1e6)
+  );
+
+  return Array.from({ length: rowCount }, (_, index) =>
+    Math.round((index + 1) * step * 1e6) / 1e6
+  );
+}
+
 export function calculateCashBookingPrice(card, service, zoneKey, weightKg) {
   const weight = Number(weightKg);
   const rate = card.rates[service.key]?.[zoneKey];

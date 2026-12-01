@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 
-import { calculateCashBookingPrice } from '../src/lib/cashBookingRateCard.mjs';
+import {
+  calculateCashBookingPrice,
+  getDocumentWeightBands,
+} from '../src/lib/cashBookingRateCard.mjs';
 
 const documentService = {
   key: 'standard',
@@ -10,6 +13,7 @@ const documentService = {
 
 const documentCard = {
   standardSlabKg: '0.25',
+  rateTableMaxKg: '3',
   fuelSurchargePct: '0',
   minCharge: '',
   rates: {
@@ -18,6 +22,10 @@ const documentCard = {
     },
   },
 };
+
+const weightBands = getDocumentWeightBands(documentCard, documentService);
+assert.equal(weightBands.length, 12);
+assert.ok(weightBands.includes(1.5));
 
 assert.equal(
   calculateCashBookingPrice(documentCard, documentService, 'local', 0.25)
@@ -62,6 +70,15 @@ assert.deepEqual(
     fuel: 10.5,
     beforeTax: 115.5,
   }
+);
+assert.equal(
+  calculateCashBookingPrice(
+    extendedDocumentCard,
+    documentService,
+    'local',
+    1.5
+  ).freight,
+  180
 );
 
 const cargoService = {
