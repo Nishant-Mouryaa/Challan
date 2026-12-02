@@ -2,7 +2,7 @@
   width: 210mm;
   height: 297mm;
   padding: 14mm 15mm;
-  margin: 0 auto;
+  margin: 0 auto 8mm;
   background: #fff;
   box-sizing: border-box;
   font-family: Calibri, Carlito, 'Segoe UI', Arial, sans-serif;
@@ -147,7 +147,6 @@
 }
 .cCenter { text-align: center; }
 .cRight { text-align: right; padding-right: 1.5mm; }
-.itemsBody > .gridRow:first-child .cell { padding-top: 13mm; }
 .itemRow .cell { padding-bottom: 2mm; }
 
 .fillerRow { flex: 1; min-height: 0; }
@@ -197,16 +196,61 @@
 .declRight { border-left: 1.5px solid #000; padding: 0.5mm 1mm; }
 .forLabel { font-size: 9.5pt; }
 
+/* ---------- MULTI-PAGE ---------- */
+.itemsBody > .gridRow { flex: 0 0 auto; }
+.itemsBody > .fillerRow { flex: 1 1 auto; min-height: 0; }
+
+/* hidden copy used only to measure row heights */
+.measureRoot {
+  position: absolute;
+  left: -10000px;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+  box-sizing: border-box;
+  font-family: Calibri, Carlito, 'Segoe UI', Arial, sans-serif;
+  font-size: 10.5pt;
+  line-height: 5.15mm;
+  color: #000;
+}
+
+/* compact header repeated on continuation pages */
+.contHead {
+  display: grid;
+  grid-template-columns: 58% 42%;
+  border-bottom: 1.5px solid #000;
+}
+.contLeft { padding: 0 1mm; }
+.contRight { padding: 0 1mm; border-left: 1.5px solid #000; }
+.contTag { font-weight: 400; font-size: 8.5pt; }
+
+/* footer on every page that is not the last one */
+.contBar {
+  display: flex;
+  justify-content: space-between;
+  border-top: 2px solid #000;
+  padding: 0.8mm 2mm;
+  font-size: 9pt;
+  font-style: italic;
+}
+
 /* ---------- PRINT ---------- */
 @media print {
+  .measureRoot { display: none !important; }
   .sheet {
     margin: 0;
     height: 296mm;
     overflow: hidden;
-    page-break-after: avoid;
+    break-after: page;
+    page-break-after: always;
+    break-inside: avoid;
     page-break-inside: avoid;
   }
-}   
+  .sheet:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+}
 
 .printBtn { background: #C41E3A; }
 .printBtn:hover { background: #A01830; }

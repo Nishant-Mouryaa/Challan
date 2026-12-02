@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import m from '../styles/challan.module.css';   // modal / buttons (already exists)
 import s from '../styles/invoice.module.css';   // new file below
@@ -7,6 +7,14 @@ import { convertAmountToWords } from '../utils/amountInWords';
 // all values in mm
 const LETTERHEAD_MARGINS = { top: 55, bottom: 30, left: 15, right: 15 }; // pre-printed paper
 const PLAIN_MARGINS      = { top: 14, bottom: 14, left: 15, right: 15 }; // blank paper / PDF
+
+// pagination constants
+const MM = 96 / 25.4;          // css px per mm
+const BORDER_PX = 2.5;         // outer box border
+const SHEET_H_MM = 296;        // printable sheet height
+const SAFETY_MM = 3;           // never fill to the very last millimetre
+const FIRST_GAP_MM = 13;       // gap under the table head on page 1 (original layout)
+const CONT_GAP_MM = 2;         // gap under the table head on later pages
 
 const fmt = (n) =>
   Number(n || 0).toLocaleString('en-IN', {
@@ -26,9 +34,10 @@ const DEFAULT_SHIPMENT_NOTE =
   'THIS SHIPMENT HAS NO COMMERCIAL VALUE\nTHE VALUE MENTIONED IS FOR CUSTOMS PURPOSE ONLY';
 const InternationalInvoicePreview = ({ invoiceData, onClose }) => {
   const printRef = useRef();
+  const measureRef = useRef();
   const [useLetterhead, setUseLetterhead] = useState(true);
-
-  if (typeof document === 'undefined') return null;
+  const [pages, setPages] = useState(null);
+  const [fontTick, setFontTick] = useState(0);
 
   const mg = useLetterhead ? LETTERHEAD_MARGINS : PLAIN_MARGINS;
   const items = invoiceData.items || [];
@@ -41,43 +50,337 @@ const InternationalInvoicePreview = ({ invoiceData, onClose }) => {
     invoiceData.mode === 'commercial'
       ? invoiceData.shipmentNotes || ''
       : invoiceData.shipmentNotes || DEFAULT_SHIPMENT_NOTE;
-  const itemsWithNotes = items.filter(
-    (i) => i.returnOrder || i.actualWeight || i.volWeight
-  );
 
-    // group items by box, keep first-seen order, number continuously
-  const groups = [];
-  items.forEach((item) => {
-    const key = item.boxNo ?? '';
-    let g = groups.find((x) => x.key === key);
-    if (!g) {
-      g = { key, items: [] };
-      groups.push(g);
+  const hasNote = (i) => i.returnOrder || i.actualWeight || i.volWeight;
+
+  // group items by box, keep first-seen order, number continuously
+  const { units, multiBox } = useMemo(() => {
+    const groups = [];
+    items.forEach((item) => {
+      const key = item.boxNo ?? '';
+      let g = groups.find((x) => x.key === key);
+      if (!g) {
+        g = { key, items: [] };
+        groups.push(g);
+      }
+      g.items.push(item);
+    });
+    let sr = 0;
+    groups.forEach((g) => {
+      g.rows = g.items.map((item) => ({ ...item, sr: ++sr }));
+    });
+    const multi = groups.length > 1;
+
+    // flat list of row "units" - each unit is one printed table row
+    const list = [];
+    groups.forEach((g) => {
+      if (multi) list.push({ type: 'box', label: g.key ? `BOX ${g.key}` : 'OTHER ITEMS' });
+      g.rows.forEach((item) => list.push({ type: 'item', item }));
+      if (multi && g.rows.some(hasNote)) list.push({ type: 'notes', rows: g.rows });
+    });
+    return { units: list, multiBox: multi };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [invoiceData.items]);
+
+  // single-box notes live at the bottom of the table on the last page
+  const finalNotesList = multiBox ? [] : items.filter(hasNote);
+
+  // re-measure once fonts are ready (text widths change row heights)
+  useEffect(() => {
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => setFontTick((t) => t + 1));
     }
-    g.items.push(item);
-  });
-  let sr = 0;
-  groups.forEach((g) => {
-    g.rows = g.items.map((item) => ({ ...item, sr: ++sr }));
-  });
-  const multiBox = groups.length > 1;
+  }, []);
+
+  // ---------- measure every row, then split into pages ----------
+  useLayoutEffect(() => {
+    const root = measureRef.current;
+    if (!root) return;
+    const h = (k) =>
+      root.querySelector(`[data-m="${k}"]`)?.getBoundingClientRect().height || 0;
+    const rowH = [...root.querySelectorAll('[data-m="row"]')].map(
+      (el) => el.getBoundingClientRect().height
+    );
+
+    const avail =
+      (SHEET_H_MM - mg.top - mg.bottom - SAFETY_MM) * MM - 2 * BORDER_PX;
+    const tableHead = h('tableHead');
+    const contBar = h('contBar');
+    const foot = h('foot');
+    const notesH = h('finalNotes');
+    const firstBase = avail - h('headFull') - tableHead - FIRST_GAP_MM * MM;
+    const contBase = avail - h('headCont') - tableHead - CONT_GAP_MM * MM;
+
+    const n = units.length;
+    const out = [];
+    let i = 0;
+    if (n === 0) out.push({ start: 0, end: 0, last: true });
+    while (i < n) {
+      const isFirst = out.length === 0;
+      const base = isFirst ? firstBase : contBase;
+      const capLast = base - foot - notesH;
+      const capMid = base - contBar;
+
+      let rest = 0;
+      for (let k = i; k < n; k++) rest += rowH[k];
+      if (rest <= capLast) {
+        out.push({ start: i, end: n, last: true });
+        break;
+      }
+
+      let used = 0;
+      let j = i;
+      while (j < n && used + rowH[j] <= capMid) {
+        used += rowH[j];
+        j++;
+      }
+      // never leave the grand total alone on a page: carry at least one row over
+      if (j >= n) j = n - 1;
+      // never end a page on a "BOX x" title row - keep it with its first item
+      while (j > i + 1 && units[j - 1].type === 'box') j--;
+      if (j <= i) j = i + 1; // guarantee progress even for a giant row
+      out.push({ start: i, end: j, last: false });
+      i = j;
+    }
+    setPages(out);
+  }, [invoiceData, useLetterhead, fontTick, units]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (typeof document === 'undefined') return null;
 
   const renderNotes = (list) =>
-    list
-      .filter((i) => i.returnOrder || i.actualWeight || i.volWeight)
-      .map((item, i) => (
-        <div key={i} className={s.noteBlock}>
-          {item.returnOrder && (
-            <div className={s.noteMain}>RETURN ORDER #{item.returnOrder}</div>
-          )}
-          {item.actualWeight && (
-            <div className={s.noteLine}>Actual Weight : {item.actualWeight}</div>
-          )}
-          {item.volWeight && (
-            <div className={s.noteLine}>Vol Weight : {item.volWeight}</div>
-          )}
+    list.filter(hasNote).map((item, i) => (
+      <div key={i} className={s.noteBlock}>
+        {item.returnOrder && (
+          <div className={s.noteMain}>RETURN ORDER #{item.returnOrder}</div>
+        )}
+        {item.actualWeight && (
+          <div className={s.noteLine}>Actual Weight : {item.actualWeight}</div>
+        )}
+        {item.volWeight && (
+          <div className={s.noteLine}>Vol Weight : {item.volWeight}</div>
+        )}
+      </div>
+    ));
+
+  const emptyCells = (descContent = null, descClass = '') => (
+    <>
+      <div className={s.cell} />
+      <div className={`${s.cell} ${s.cHsn}`} />
+      <div className={`${s.cell} ${s.c2} ${descClass}`}>{descContent}</div>
+      <div className={`${s.cell} ${s.c3}`} />
+      <div className={`${s.cell} ${s.c4}`} />
+      <div className={`${s.cell} ${s.c5}`} />
+    </>
+  );
+
+  const renderUnit = (u, key, measure) => {
+    const dm = measure ? { 'data-m': 'row' } : {};
+    if (u.type === 'box') {
+      return (
+        <div key={key} {...dm} className={`${s.gridRow} ${s.boxRow}`}>
+          {emptyCells(u.label, s.boxTitle)}
         </div>
-      ));
+      );
+    }
+    if (u.type === 'notes') {
+      return (
+        <div key={key} {...dm} className={`${s.gridRow} ${s.boxNotesRow}`}>
+          {emptyCells(renderNotes(u.rows))}
+        </div>
+      );
+    }
+    const item = u.item;
+    return (
+      <div key={key} {...dm} className={`${s.gridRow} ${s.itemRow}`}>
+        <div className={`${s.cell} ${s.cCenter}`}>{item.sr}</div>
+        <div className={`${s.cell} ${s.cHsn} ${s.cCenter}`}>{item.hsnCode}</div>
+        <div className={`${s.cell} ${s.c2}`}>
+          {item.description}
+          {item.details && <div className={s.pre}>{item.details}</div>}
+        </div>
+        <div className={`${s.cell} ${s.c3} ${s.cCenter}`}>{item.quantity}</div>
+        <div className={`${s.cell} ${s.c4} ${s.cRight}`}>{fmt(item.ratePerPiece)}</div>
+        <div className={`${s.cell} ${s.c5} ${s.cRight}`}>{fmt(item.amount)}</div>
+      </div>
+    );
+  };
+
+  // ---------- reusable blocks ----------
+  const fullHeader = (
+    <>
+      {/* ---------- TOP: consignor / consignee | invoice info ---------- */}
+      <div className={s.top}>
+        <div className={s.topLeft}>
+          <div className={s.consignorBlock}>
+            <div className={s.bold}>CONSIGNOR</div>
+            <div>{consignor.company}</div>
+            <div>{consignor.address}</div>
+            <div>{consignor.building}</div>
+            <div>
+              {consignor.area} , TEL NO :{consignor.phone}
+            </div>
+            {(consignor.idType || 'gstin') === 'gstin' ? (
+              <div>GSTIN:{consignor.gstin}</div>
+            ) : (
+              <div>AADHAAR CARD NO:{consignor.aadhaar}</div>
+            )}
+          </div>
+
+          <div className={s.consigneeBlock}>
+            <div className={s.bold}>CONSIGNEE</div>
+            <div>{consignee.name}</div>
+            <div>{consignee.company}</div>
+            <div className={s.pre}>{consignee.address}</div>
+            <div>
+              {consignee.city} ,{consignee.country}
+            </div>
+            <div>PHONE :{consignee.phone}</div>
+          </div>
+        </div>
+
+        <div className={s.topRight}>
+          <div className={`${s.r} ${s.r1}`}>
+            <div className={s.center}>
+              <span className={s.underline}>INVOICE NO. &amp; DATE</span>
+            </div>
+            <div className={s.center}>
+              INVOICE NO:{invoiceData.invoiceNo}
+              <span className={s.gap} />
+              DATE:{formatDate(invoiceData.invoiceDate)}
+            </div>
+          </div>
+          <div className={`${s.r} ${s.r2}`} />
+          <div className={`${s.r} ${s.r3}`}>
+            BUYER'S ORDER NO {invoiceData.buyersOrderNo}
+          </div>
+          <div className={`${s.r} ${s.r3}`}>OTHER REF {invoiceData.otherRef}</div>
+          <div className={`${s.r} ${s.r5}`}>
+            <div>BUYER (IF OTHER THAN CONSIGNEE)</div>
+            <div className={s.pre}>{invoiceData.buyerIfOther}</div>
+          </div>
+          <div className={s.r6}>
+            <div className={s.odCell}>
+              <div className={s.odLabelOrigin}>ORIGIN</div>
+              <div className={s.odValue}>{invoiceData.origin}</div>
+            </div>
+            <div className={s.odCell}>
+              <div>DESTINATION</div>
+              <div className={s.odValue}>{invoiceData.destination}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ---------- SHIPMENT STRIP ---------- */}
+      <div className={s.ship}>
+        <div className={s.shipLeft}>
+          <div className={s.sc} />
+          <div className={`${s.sc} ${s.scCenter}`}>BY PR-CARRIER</div>
+          <div className={s.sc} />
+          <div className={s.sc} />
+          <div className={s.sc}>PORT OF DISCHARGE</div>
+          <div className={`${s.sc} ${s.scCenter}`}>FINAL DESTINATION</div>
+          <div className={s.sc} />
+          <div className={s.sc} />
+          <div className={s.sc}>{invoiceData.portOfDischarge}</div>
+          <div className={`${s.sc} ${s.scCenter}`}>{invoiceData.finalDestination}</div>
+        </div>
+        <div className={s.shipRight}>
+          <div className={`${s.shipNote} ${s.pre}`}>{shipmentNote}</div>
+          <div className={s.shipBlank} />
+        </div>
+      </div>
+    </>
+  );
+
+  // compact header repeated on page 2, 3, ...
+  const contHeader = (pageNo, total) => (
+    <div className={s.contHead}>
+      <div className={s.contLeft}>
+        <div>
+          <span className={s.bold}>CONSIGNOR : </span>
+          {consignor.company}
+        </div>
+        <div>
+          <span className={s.bold}>CONSIGNEE : </span>
+          {[consignee.name, consignee.company].filter(Boolean).join(', ')}
+          {consignee.country ? ` , ${consignee.country}` : ''}
+        </div>
+      </div>
+      <div className={s.contRight}>
+        <div>
+          INVOICE NO: {invoiceData.invoiceNo}
+          <span className={s.gap} />
+          DATE: {formatDate(invoiceData.invoiceDate)}
+        </div>
+        <div className={s.bold}>
+          PAGE {pageNo} OF {total}
+          <span className={s.contTag}> (CONTINUED)</span>
+        </div>
+      </div>
+    </div>
+  );
+
+  const tableHead = (
+    <div className={`${s.gridRow} ${s.head}`}>
+      <div className={`${s.hCell} ${s.hSr}`}>
+        SR.
+        <br />
+        NO
+      </div>
+      <div className={`${s.hCell} ${s.hHsn} ${s.cHsn}`}>HSN CODE</div>
+      <div className={`${s.hCell} ${s.hDesc} ${s.c2}`}>DESCRIPTION OF GOODS</div>
+      <div className={`${s.hCell} ${s.c3} ${s.hTop}`}>QUANTITY</div>
+      <div className={`${s.hCell} ${s.c4} ${s.hTop}`}>
+        <div>RATE / PIECE</div>
+        <div className={s.hCur}>{currency}</div>
+      </div>
+      <div className={`${s.hCell} ${s.c5} ${s.hTop}`}>
+        <div className={s.hCenter}>AMOUNT</div>
+        <div className={s.hCur}>{currency}</div>
+      </div>
+    </div>
+  );
+
+  const footAndDecl = (
+    <>
+      {/* ---------- TOTAL ---------- */}
+      <div className={s.foot}>
+        <div className={s.footLeft}>
+          <div className={s.words}>
+            ({convertAmountToWords(Math.round(totalAmount), '').toUpperCase()}
+            {invoiceData.currencyName || currency
+              ? ` ${(invoiceData.currencyName || currency).toUpperCase()}`
+              : ''}
+            )
+          </div>
+          <div className={s.blank} />
+        </div>
+        <div className={s.totalCell}>{fmt(totalAmount)}</div>
+      </div>
+
+      {/* ---------- DECLARATION ---------- */}
+      <div className={s.decl}>
+        <div className={s.declLeft}>
+          <div>DECLARATION</div>
+          <div>{invoiceData.declaration}</div>
+        </div>
+        <div className={s.declRight}>
+          <div className={s.forLabel}>FOR</div>
+          <div>{consignor.company}</div>
+        </div>
+      </div>
+    </>
+  );
+
+  const continuedBar = (pageNo, total) => (
+    <div className={s.contBar}>
+      <span>CONTINUED ON NEXT PAGE...</span>
+      <span>
+        PAGE {pageNo} OF {total}
+      </span>
+    </div>
+  );
 
   const handlePrint = () => window.print();
 
@@ -86,22 +389,28 @@ const InternationalInvoicePreview = ({ invoiceData, onClose }) => {
       const html2canvas = (await import('html2canvas')).default;
       const { jsPDF } = await import('jspdf');
 
-      const canvas = await html2canvas(printRef.current, {
-        scale: 3,
-        backgroundColor: '#ffffff',
-        logging: false,
-        scrollX: 0,
-        scrollY: -window.scrollY,
-      });
-
+      const sheets = printRef.current.querySelectorAll('[data-sheet]');
       const pdf = new jsPDF('p', 'mm', 'a4');
-      pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, 210, 297);
+
+      for (let idx = 0; idx < sheets.length; idx++) {
+        const canvas = await html2canvas(sheets[idx], {
+          scale: 3,
+          backgroundColor: '#ffffff',
+          logging: false,
+          scrollX: 0,
+          scrollY: -window.scrollY,
+        });
+        if (idx > 0) pdf.addPage('a4', 'p');
+        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, 210, 297);
+      }
       pdf.save(`Invoice-${(invoiceData.invoiceNo || 'draft').replace(/[\\/]/g, '-')}.pdf`);
     } catch (error) {
       console.error('Error generating PDF:', error);
       alert('Error generating PDF. Please try again.');
     }
   };
+
+  const total = pages ? pages.length : 1;
 
   const modal = (
     <div id="invoice-print-root" className={m.modalOverlay}>
@@ -110,214 +419,82 @@ const InternationalInvoicePreview = ({ invoiceData, onClose }) => {
       <div className={m.modalContent}>
         <button className={m.closeBtn} onClick={onClose}>✕</button>
 
-        {/* ================= A4 SHEET ================= */}
-<div
-  ref={printRef}
-  className={s.sheet}
-  style={{ padding: `${mg.top}mm ${mg.right}mm ${mg.bottom}mm ${mg.left}mm` }}
->          <div className={s.box}>
+        {/* ===== hidden measuring copy: same width + fonts as a real page ===== */}
+        <div
+          ref={measureRef}
+          className={s.measureRoot}
+          aria-hidden="true"
+          style={{ width: `calc(${210 - mg.left - mg.right}mm - ${2 * BORDER_PX}px)` }}
+        >
+          <div data-m="headFull">{fullHeader}</div>
+          <div data-m="headCont">{contHeader(2, 2)}</div>
+          <div data-m="tableHead">{tableHead}</div>
+          <div data-m="contBar">{continuedBar(1, 2)}</div>
+          <div data-m="foot">{footAndDecl}</div>
+          <div data-m="finalNotes">
+            {finalNotesList.length > 0 && (
+              <div className={`${s.gridRow} ${s.fillerRow}`} style={{ flex: 'none' }}>
+                {emptyCells(renderNotes(finalNotesList), s.notesCell)}
+              </div>
+            )}
+          </div>
+          {units.map((u, i) => renderUnit(u, i, true))}
+        </div>
 
-            {/* ---------- TOP: consignor / consignee | invoice info ---------- */}
-            <div className={s.top}>
-              <div className={s.topLeft}>
- <div className={s.consignorBlock}>
-  <div className={s.bold}>CONSIGNOR</div>
-  <div>{consignor.company}</div>
-  <div>{consignor.address}</div>
-  <div>{consignor.building}</div>
-  <div>
-    {consignor.area} , TEL NO :{consignor.phone}
-  </div>
-  {(consignor.idType || 'gstin') === 'gstin' ? (
-    <div>GSTIN:{consignor.gstin}</div>
-  ) : (
-    <div>AADHAAR CARD NO:{consignor.aadhaar}</div>
-  )}
-</div>
+        {/* ================= A4 SHEETS ================= */}
+        <div ref={printRef}>
+          {(pages || []).map((pg, pi) => (
+            <div
+              key={pi}
+              data-sheet
+              className={s.sheet}
+              style={{ padding: `${mg.top}mm ${mg.right}mm ${mg.bottom}mm ${mg.left}mm` }}
+            >
+              <div className={s.box}>
+                {pi === 0 ? fullHeader : contHeader(pi + 1, total)}
 
-  <div className={s.consigneeBlock}>
-    <div className={s.bold}>CONSIGNEE</div>
-    <div>{consignee.name}</div>
-    <div>{consignee.company}</div>
-    <div className={s.pre}>{consignee.address}</div>
-    <div>
-      {consignee.city} ,{consignee.country}
-    </div>
-    <div>PHONE :{consignee.phone}</div>
-  </div>
-</div>
+                <div className={s.items}>
+                  {tableHead}
+                  <div className={s.itemsBody}>
+                    <div
+                      className={`${s.gridRow} ${s.gapRow}`}
+                      style={{ height: `${pi === 0 ? FIRST_GAP_MM : CONT_GAP_MM}mm` }}
+                    >
+                      {emptyCells()}
+                    </div>
 
-              <div className={s.topRight}>
-                <div className={`${s.r} ${s.r1}`}>
-                  <div className={s.center}>
-                    <span className={s.underline}>INVOICE NO. &amp; DATE</span>
-                  </div>
-                  <div className={s.center}>
-                    INVOICE NO:{invoiceData.invoiceNo}
-                    <span className={s.gap} />
-DATE:{formatDate(invoiceData.invoiceDate)}                  </div>
-                </div>
-                <div className={`${s.r} ${s.r2}`} />
-                <div className={`${s.r} ${s.r3}`}>
-                  BUYER'S ORDER NO {invoiceData.buyersOrderNo}
-                </div>
-                <div className={`${s.r} ${s.r3}`}>
-                  OTHER REF {invoiceData.otherRef}
-                </div>
-                <div className={`${s.r} ${s.r5}`}>
-                  <div>BUYER (IF OTHER THAN CONSIGNEE)</div>
-                  <div className={s.pre}>{invoiceData.buyerIfOther}</div>
-                </div>
-                <div className={s.r6}>
-                  <div className={s.odCell}>
-                    <div className={s.odLabelOrigin}>ORIGIN</div>
-                    <div className={s.odValue}>{invoiceData.origin}</div>
-                  </div>
-                  <div className={s.odCell}>
-                    <div>DESTINATION</div>
-                    <div className={s.odValue}>{invoiceData.destination}</div>
+                    {units.slice(pg.start, pg.end).map((u, k) => renderUnit(u, pg.start + k, false))}
+
+                    {/* filler row keeps column lines running down */}
+                    <div className={`${s.gridRow} ${s.fillerRow}`}>
+                      {emptyCells(
+                        pg.last && finalNotesList.length > 0 ? renderNotes(finalNotesList) : null,
+                        s.notesCell
+                      )}
+                    </div>
                   </div>
                 </div>
+
+                {pg.last ? footAndDecl : continuedBar(pi + 1, total)}
               </div>
             </div>
-
-            {/* ---------- SHIPMENT STRIP ---------- */}
-            <div className={s.ship}>
-              <div className={s.shipLeft}>
-                <div className={s.sc} />
-                <div className={`${s.sc} ${s.scCenter}`}>BY PR-CARRIER</div>
-                <div className={s.sc} />
-                <div className={s.sc} />
-                <div className={s.sc}>PORT OF DISCHARGE</div>
-                <div className={`${s.sc} ${s.scCenter}`}>FINAL DESTINATION</div>
-                <div className={s.sc} />
-                <div className={s.sc} />
-                <div className={s.sc}>{invoiceData.portOfDischarge}</div>
-                <div className={`${s.sc} ${s.scCenter}`}>
-                  {invoiceData.finalDestination}
-                </div>
-              </div>
-              <div className={s.shipRight}>
-                <div className={`${s.shipNote} ${s.pre}`}>
-                  {shipmentNote}
-                </div>
-                <div className={s.shipBlank} />
-              </div>
-            </div>
-
-{/* ---------- ITEMS ---------- */}
-<div className={s.items}>
-  <div className={`${s.gridRow} ${s.head}`}>
-    <div className={`${s.hCell} ${s.hSr}`}>SR.<br />NO</div>
-    <div className={`${s.hCell} ${s.hHsn} ${s.cHsn}`}>HSN CODE</div>
-    <div className={`${s.hCell} ${s.hDesc} ${s.c2}`}>DESCRIPTION OF GOODS</div>
-    <div className={`${s.hCell} ${s.c3} ${s.hTop}`}>QUANTITY</div>
-    <div className={`${s.hCell} ${s.c4} ${s.hTop}`}>
-      <div>RATE / PIECE</div>
-      <div className={s.hCur}>{currency}</div>
-    </div>
-    <div className={`${s.hCell} ${s.c5} ${s.hTop}`}>
-      <div className={s.hCenter}>AMOUNT</div>
-      <div className={s.hCur}>{currency}</div>
-    </div>
-  </div>
-
-  <div className={s.itemsBody}>
-    {groups.map((g, gi) => (
-      <React.Fragment key={gi}>
-        {multiBox && (
-          <div className={`${s.gridRow} ${s.boxRow}`}>
-            <div className={s.cell} />
-            <div className={`${s.cell} ${s.cHsn}`} />
-            <div className={`${s.cell} ${s.c2} ${s.boxTitle}`}>
-              {g.key ? `BOX ${g.key}` : 'OTHER ITEMS'}
-            </div>
-            <div className={`${s.cell} ${s.c3}`} />
-            <div className={`${s.cell} ${s.c4}`} />
-            <div className={`${s.cell} ${s.c5}`} />
-          </div>
-        )}
-
-        {g.rows.map((item, i) => (
-          <div key={i} className={`${s.gridRow} ${s.itemRow}`}>
-            <div className={`${s.cell} ${s.cCenter}`}>{item.sr}</div>
-            <div className={`${s.cell} ${s.cHsn} ${s.cCenter}`}>{item.hsnCode}</div>
-            <div className={`${s.cell} ${s.c2}`}>
-              {item.description}
-              {item.details && <div className={s.pre}>{item.details}</div>}
-            </div>
-            <div className={`${s.cell} ${s.c3} ${s.cCenter}`}>{item.quantity}</div>
-            <div className={`${s.cell} ${s.c4} ${s.cRight}`}>{fmt(item.ratePerPiece)}</div>
-            <div className={`${s.cell} ${s.c5} ${s.cRight}`}>{fmt(item.amount)}</div>
-          </div>
-        ))}
-
-        {/* multi-box: notes sit right under their own box */}
-        {multiBox && g.rows.some((i) => i.returnOrder || i.actualWeight || i.volWeight) && (
-          <div className={`${s.gridRow} ${s.boxNotesRow}`}>
-            <div className={s.cell} />
-            <div className={`${s.cell} ${s.cHsn}`} />
-            <div className={`${s.cell} ${s.c2}`}>{renderNotes(g.rows)}</div>
-            <div className={`${s.cell} ${s.c3}`} />
-            <div className={`${s.cell} ${s.c4}`} />
-            <div className={`${s.cell} ${s.c5}`} />
-          </div>
-        )}
-      </React.Fragment>
-    ))}
-
-    {/* filler row keeps column lines running down */}
-    <div className={`${s.gridRow} ${s.fillerRow}`}>
-      <div className={s.cell} />
-      <div className={`${s.cell} ${s.cHsn}`} />
-      <div className={`${s.cell} ${s.c2} ${s.notesCell}`}>
-        {!multiBox && renderNotes(items)}
-      </div>
-      <div className={`${s.cell} ${s.c3}`} />
-      <div className={`${s.cell} ${s.c4}`} />
-      <div className={`${s.cell} ${s.c5}`} />
-    </div>
-  </div>
-</div>
-            {/* ---------- TOTAL ---------- */}
-            <div className={s.foot}>
-              <div className={s.footLeft}>
-                <div className={s.words}>
-                  ({convertAmountToWords(Math.round(totalAmount), '').toUpperCase()}
-                  {invoiceData.currencyName || currency ? ` ${(invoiceData.currencyName || currency).toUpperCase()}` : ''})
-                </div>
-                <div className={s.blank} />
-              </div>
-              <div className={s.totalCell}>{fmt(totalAmount)}</div>
-            </div>
-
-            {/* ---------- DECLARATION ---------- */}
-            <div className={s.decl}>
-              <div className={s.declLeft}>
-                <div>DECLARATION</div>
-                <div>{invoiceData.declaration}</div>
-              </div>
-              <div className={s.declRight}>
-                <div className={s.forLabel}>FOR</div>
-                <div>{consignor.company}</div>
-              </div>
-            </div>
-
-          </div>
+          ))}
         </div>
 
         <div className={m.buttonContainer}>
-            
           <button onClick={handlePrint} className={m.printBtn}>🖨️ Print Invoice</button>
           <button onClick={handleDownloadPDF} className={m.downloadBtn}>📥 Download PDF</button>
           <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.95rem' }}>
-  <input
-    type="checkbox"
-    checked={useLetterhead}
-    onChange={(e) => setUseLetterhead(e.target.checked)}
-  />
-  Letterhead paper
-</label>
+            <input
+              type="checkbox"
+              checked={useLetterhead}
+              onChange={(e) => setUseLetterhead(e.target.checked)}
+            />
+            Letterhead paper
+          </label>
+          {total > 1 && (
+            <span style={{ fontSize: '0.9rem', color: '#555' }}>{total} pages</span>
+          )}
           <button onClick={onClose} className={m.closeModalBtn}>Close</button>
         </div>
       </div>
