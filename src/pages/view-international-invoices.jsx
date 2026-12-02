@@ -753,7 +753,7 @@ export default function ViewInternationalInvoices() {
   return (
     <>
       <Head>
-        <title>International invoices — DC System</title>
+        <title>International invoices — easyOp</title>
       </Head>
 
       <MainLayout>

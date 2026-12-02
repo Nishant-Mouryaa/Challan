@@ -1,7 +1,7 @@
 {
   "name": "dc-challan-system",
   "version": "1.0.0",
-  "description": "Automated Delivery Challan System for Sennheiser",
+  "description": "easyOp — Operations, Simplified. Business operations and document management for teams.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

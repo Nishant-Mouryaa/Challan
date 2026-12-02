@@ -39,7 +39,7 @@ export default function EditChallan() {
   return (
     <>
       <Head>
-        <title>Edit Delivery Challan - DC System</title>
+        <title>Edit Delivery Challan — easyOp</title>
       </Head>
       <MainLayout>
         {loading ? (

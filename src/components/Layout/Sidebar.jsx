@@ -198,7 +198,7 @@ const Sidebar = ({
           <Link
             href="/"
             className={styles.brand}
-            aria-label="DC System dashboard"
+            aria-label="easyOp dashboard"
             onClick={() => setIsOpen(false)}
           >
             <span className={styles.brandMark}>
@@ -207,11 +207,11 @@ const Sidebar = ({
 
             <span className={styles.brandText}>
               <span className={styles.brandName}>
-                DC System
+                easyOp
               </span>
 
               <span className={styles.brandSub}>
-                Shipping workspace
+                Operations, Simplified
               </span>
             </span>
           </Link>

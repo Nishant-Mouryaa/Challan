@@ -1,6 +1,6 @@
-# DC Challan - Delivery Challan Management System
+# easyOp — Operations, Simplified
 
-Business delivery challan and international invoice management system.
+Business operations workspace for delivery challans, invoices, shipment tools, and courier reporting.
 
 ## Features
 

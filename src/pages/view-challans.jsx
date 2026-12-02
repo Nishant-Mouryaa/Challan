@@ -104,7 +104,7 @@ export default function ViewChallans() {
   return (
     <>
       <Head>
-        <title>All delivery challans - DC System</title>
+        <title>All delivery challans — easyOp</title>
       </Head>
 
       <MainLayout>

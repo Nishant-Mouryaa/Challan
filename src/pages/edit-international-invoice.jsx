@@ -55,7 +55,7 @@ export default function EditInternationalInvoice() {
   return (
     <>
       <Head>
-        <title>Edit International Invoice - Invoice System</title>
+        <title>Edit International Invoice — easyOp</title>
       </Head>
 
       <MainLayout>{content}</MainLayout>

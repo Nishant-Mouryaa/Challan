@@ -36,9 +36,13 @@ export default function LoginPage() {
 
   return (
     <>
-      <Head><title>Sign in - DC System</title></Head>
+      <Head><title>Sign in — easyOp</title></Head>
       <main className={styles.authPage}>
         <form className={styles.authCard} onSubmit={handleSubmit}>
+          <div className={styles.authBrand}>
+            <strong>easyOp</strong>
+            <span>Operations, Simplified</span>
+          </div>
           <h1>Sign in</h1>
           <p>Access your business workspace.</p>
           {error && <div className={styles.error} role="alert">{error}</div>}

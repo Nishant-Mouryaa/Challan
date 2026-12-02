@@ -91,7 +91,7 @@ export default function BillingPage() {
       const razorpay = new window.Razorpay({
         key: checkout.keyId,
         subscription_id: checkout.subscriptionId,
-        name: 'DC Challan System',
+        name: 'easyOp',
         description: `${checkout.planName} monthly subscription`,
         theme: { color: '#C41E3A' },
         handler: async (payment) => {
@@ -130,7 +130,7 @@ export default function BillingPage() {
 
   return (
     <>
-      <Head><title>Billing - DC System</title></Head>
+      <Head><title>Plans and billing — easyOp</title></Head>
       <MainLayout>
         <main style={{ maxWidth: 1000, margin: '0 auto', padding: '1.5rem' }}>
           <header style={{ marginBottom: '1.5rem' }}>

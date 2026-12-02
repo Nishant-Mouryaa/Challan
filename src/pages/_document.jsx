@@ -6,8 +6,11 @@ export default function Document() {
       <Head>
         <meta charSet="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <meta name="description" content="Automated Delivery Challan System" />
-        <title>DC Challan Management System</title>
+        <meta
+          name="description"
+          content="easyOp — Operations, Simplified. Business operations, delivery challans, invoicing, and courier reporting in one workspace."
+        />
+        <title>easyOp — Operations, Simplified</title>
       </Head>
       <body>
         <Main />

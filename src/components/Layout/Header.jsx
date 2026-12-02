@@ -22,7 +22,7 @@ const pageTitles = {
 const Header = ({ isOpen, setIsOpen }) => {
   const router = useRouter();
   const { workspace, session, signOut } = useAuth();
-  const title = pageTitles[router.pathname] || 'DC Challan Management';
+  const title = pageTitles[router.pathname] || 'easyOp';
   const [signOutError, setSignOutError] = useState('');
 
   const handleSignOut = async () => {

@@ -177,7 +177,7 @@ export default function MisBillingPage() {
   return (
     <MainLayout>
       <Head>
-        <title>MIS billing</title>
+        <title>MIS billing — easyOp</title>
       </Head>
 
       <div className={s.page}>

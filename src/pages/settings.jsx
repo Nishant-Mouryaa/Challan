@@ -135,7 +135,7 @@ export default function SettingsPage() {
 
   return (
     <>
-      <Head><title>Business setup - DC System</title></Head>
+      <Head><title>Business setup — easyOp</title></Head>
       <MainLayout>
         <div className={styles.formContainer}>
           <div className={styles.formHeader}>

@@ -248,7 +248,7 @@ export default withMisWorkspace(
 
     const workbook = new ExcelJS.Workbook();
 
-    workbook.creator = 'DC System';
+    workbook.creator = 'easyOp';
     workbook.created = new Date();
     workbook.modified = new Date();
 

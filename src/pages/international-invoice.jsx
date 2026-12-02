@@ -6,7 +6,7 @@ export default function InternationalInvoice() {
   return (
     <>
       <Head>
-        <title>International Invoice - Invoice System</title>
+        <title>International Invoice — easyOp</title>
       </Head>
       <MainLayout>
         <InternationalInvoiceForm />

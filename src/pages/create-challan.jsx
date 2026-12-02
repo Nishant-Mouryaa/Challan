@@ -6,7 +6,7 @@ export default function CreateChallan() {
   return (
     <>
       <Head>
-        <title>Create Delivery Challan - DC System</title>
+        <title>Create Delivery Challan — easyOp</title>
       </Head>
       <MainLayout>
         <ChallanForm />

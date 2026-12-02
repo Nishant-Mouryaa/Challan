@@ -6,7 +6,7 @@ export default function WeightSheet() {
   return (
     <>
       <Head>
-        <title>Weight & Dimensions Sheet - DC System</title>
+        <title>Weight & Dimensions Sheet — easyOp</title>
       </Head>
       <MainLayout>
         <WeightSheetForm />

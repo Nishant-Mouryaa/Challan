@@ -389,7 +389,7 @@ export default function CashRateCardPage() {
   return (
     <MainLayout>
       <Head>
-        <title>Cash booking rate card</title>
+        <title>Cash booking rate card — easyOp</title>
         <meta
           name="description"
           content="Set, save and print your cash booking rate card."

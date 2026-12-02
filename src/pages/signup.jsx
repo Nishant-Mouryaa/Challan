@@ -44,9 +44,13 @@ export default function SignupPage() {
 
   return (
     <>
-      <Head><title>Create business account - DC System</title></Head>
+      <Head><title>Create business account — easyOp</title></Head>
       <main className={styles.authPage}>
         <form className={styles.authCard} onSubmit={handleSubmit}>
+          <div className={styles.authBrand}>
+            <strong>easyOp</strong>
+            <span>Operations, Simplified</span>
+          </div>
           <h1>Create your workspace</h1>
           <p>Your business data will be kept in its own workspace.</p>
           {error && <div className={styles.error} role="alert">{error}</div>}

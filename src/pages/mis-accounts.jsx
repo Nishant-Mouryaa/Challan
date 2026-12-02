@@ -205,7 +205,7 @@ export default function MisAccountsPage() {
   return (
     <MainLayout>
       <Head>
-        <title>MIS accounts</title>
+        <title>MIS accounts — easyOp</title>
       </Head>
 
       <div className={s.page}>

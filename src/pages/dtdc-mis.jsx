@@ -232,7 +232,7 @@ export default function DtdcMisPage() {
   return (
     <>
       <Head>
-        <title>DTDC MIS — DC System</title>
+        <title>DTDC MIS — easyOp</title>
       </Head>
 
       <MainLayout>

@@ -40,7 +40,7 @@ export default function EditWeightSheet() {
   return (
     <>
       <Head>
-        <title>Edit Weight & Dimensions Sheet - DC System</title>
+        <title>Edit Weight & Dimensions Sheet — easyOp</title>
       </Head>
       <MainLayout>
         {loading ? (

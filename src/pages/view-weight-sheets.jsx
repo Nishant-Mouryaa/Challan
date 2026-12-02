@@ -76,7 +76,7 @@ export default function ViewWeightSheets() {
   return (
     <>
       <Head>
-        <title>Saved weight sheets - DC System</title>
+        <title>Saved weight sheets — easyOp</title>
       </Head>
 
       <MainLayout>
