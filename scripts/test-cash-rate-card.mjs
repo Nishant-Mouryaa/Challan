@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 
 import {
   calculateCashBookingPrice,
+  getCargoWeightBands,
   getDocumentWeightBands,
 } from '../src/lib/cashBookingRateCard.mjs';
 
@@ -13,7 +14,7 @@ const documentService = {
 
 const documentCard = {
   standardSlabKg: '0.25',
-  rateTableMaxKg: '3',
+  documentTableMaxKg: '3',
   fuelSurchargePct: '0',
   minCharge: '',
   rates: {
@@ -24,28 +25,15 @@ const documentCard = {
 };
 
 const weightBands = getDocumentWeightBands(documentCard, documentService);
-assert.equal(weightBands.length, 12);
-assert.ok(weightBands.includes(1.5));
-
-assert.equal(
-  calculateCashBookingPrice(documentCard, documentService, 'local', 0.25)
-    .freight,
-  60
-);
-assert.equal(
-  calculateCashBookingPrice(documentCard, documentService, 'local', 0.2501)
-    .freight,
-  80
-);
-assert.equal(
-  calculateCashBookingPrice(documentCard, documentService, 'local', 0.5)
-    .freight,
-  80
-);
-assert.equal(
-  calculateCashBookingPrice(documentCard, documentService, 'local', 0.5001),
-  null
-);
+assert.deepEqual(weightBands, [
+  0.25,
+  0.5,
+  1,
+  1.5,
+  2,
+  2.5,
+  3,
+]);
 
 const extendedDocumentCard = {
   ...documentCard,
@@ -57,6 +45,28 @@ const extendedDocumentCard = {
   },
 };
 
+const documentBoundaries = [
+  { actual: 0.25, chargeable: 0.25, freight: 60 },
+  { actual: 0.2501, chargeable: 0.5, freight: 80 },
+  { actual: 0.5, chargeable: 0.5, freight: 80 },
+  { actual: 0.5001, chargeable: 1, freight: 105 },
+  { actual: 0.6, chargeable: 1, freight: 105 },
+  { actual: 1, chargeable: 1, freight: 105 },
+  { actual: 1.0001, chargeable: 1.5, freight: 130 },
+  { actual: 1.1, chargeable: 1.5, freight: 130 },
+];
+
+documentBoundaries.forEach(({ actual, chargeable, freight }) => {
+  const result = calculateCashBookingPrice(
+    extendedDocumentCard,
+    documentService,
+    'local',
+    actual
+  );
+  assert.equal(result.chargeableWeight, chargeable, `weight ${actual} kg`);
+  assert.equal(result.freight, freight, `weight ${actual} kg`);
+});
+
 assert.deepEqual(
   calculateCashBookingPrice(
     extendedDocumentCard,
@@ -65,7 +75,7 @@ assert.deepEqual(
     0.62
   ),
   {
-    chargeableWeight: 0.75,
+    chargeableWeight: 1,
     freight: 105,
     fuel: 10.5,
     beforeTax: 115.5,
@@ -78,7 +88,7 @@ assert.equal(
     'local',
     1.5
   ).freight,
-  180
+  130
 );
 
 const cargoService = {
@@ -90,10 +100,31 @@ const cargoCard = {
   surfaceMinKg: '10',
   fuelSurchargePct: '0',
   minCharge: '',
+  cargoTableMaxKg: '12',
   rates: {
     surface: { local: { first: '', second: '', extra: '30' } },
   },
 };
+
+assert.deepEqual(getCargoWeightBands(cargoCard, cargoService), [
+  10,
+  11,
+  12,
+]);
+
+const fiveKgMinimumCard = {
+  ...cargoCard,
+  surfaceMinKg: '5',
+  cargoTableMaxKg: '25',
+};
+
+const fiveKgBands = getCargoWeightBands(
+  fiveKgMinimumCard,
+  cargoService
+);
+assert.equal(fiveKgBands.length, 21);
+assert.equal(fiveKgBands[0], 5);
+assert.equal(fiveKgBands.at(-1), 25);
 
 assert.deepEqual(
   calculateCashBookingPrice(cargoCard, cargoService, 'local', 10.1),

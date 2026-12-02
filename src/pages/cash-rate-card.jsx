@@ -2,13 +2,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Head from 'next/head';
 
 import MainLayout from '../components/Layout/MainLayout';
+import { authenticatedFetch } from '../lib/supabaseClient';
 import {
   calculateCashBookingPrice,
+  DOCUMENT_FIRST_SLAB_KG,
+  DOCUMENT_LATER_SLAB_KG,
+  getCargoWeightBands,
   getDocumentWeightBands,
 } from '../lib/cashBookingRateCard.mjs';
 import styles from '../styles/cashRateCard.module.css';
-
-const STORAGE_KEY = 'cash-booking-rate-card:v1';
 
 const ZONES = [
   { key: 'local', label: 'Local' },
@@ -23,15 +25,11 @@ const SERVICES = [
     key: 'standard',
     label: 'Standard document',
     kind: 'slab',
-    stepField: 'standardSlabKg',
-    stepLabel: 'Slab size (kg)',
   },
   {
     key: 'express',
     label: 'Express document',
     kind: 'slab',
-    stepField: 'expressSlabKg',
-    stepLabel: 'Slab size (kg)',
   },
   {
     key: 'surface',
@@ -64,7 +62,7 @@ function createEmptyCard() {
   });
 
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     title: 'Cash Booking Rate Card',
     zoneLabels: Object.fromEntries(
       ZONES.map((zone) => [zone.key, zone.label])
@@ -73,12 +71,13 @@ function createEmptyCard() {
     phone: '',
     origin: '',
     effectiveDate: '',
-    rateTableMaxKg: '3',
+    documentTableMaxKg: '3',
+    cargoTableMaxKg: '25',
     fuelSurchargePct: '0',
     minCharge: '',
     taxNote: 'Taxes and other applicable charges: confirm at booking.',
-    standardSlabKg: '0.25',
-    expressSlabKg: '0.25',
+    standardSlabKg: String(DOCUMENT_FIRST_SLAB_KG),
+    expressSlabKg: String(DOCUMENT_FIRST_SLAB_KG),
     surfaceMinKg: '',
     airMinKg: '',
     rates,
@@ -99,7 +98,8 @@ function normalizeCard(value) {
     'phone',
     'origin',
     'effectiveDate',
-    'rateTableMaxKg',
+    'documentTableMaxKg',
+    'cargoTableMaxKg',
     'fuelSurchargePct',
     'minCharge',
     'taxNote',
@@ -112,6 +112,16 @@ function normalizeCard(value) {
       card[field] = String(value[field]);
     }
   });
+  card.standardSlabKg = String(DOCUMENT_FIRST_SLAB_KG);
+  card.expressSlabKg = String(DOCUMENT_FIRST_SLAB_KG);
+  if (value.documentTableMaxKg !== undefined && value.documentTableMaxKg !== null) {
+    card.documentTableMaxKg = String(value.documentTableMaxKg);
+  }
+  if (value.cargoTableMaxKg !== undefined && value.cargoTableMaxKg !== null) {
+    card.cargoTableMaxKg = String(value.cargoTableMaxKg);
+  } else if (value.rateTableMaxKg !== undefined && value.rateTableMaxKg !== null) {
+    card.cargoTableMaxKg = String(value.rateTableMaxKg);
+  }
 
   ZONES.forEach((zone) => {
     const savedLabel = value.zoneLabels?.[zone.key];
@@ -182,13 +192,22 @@ function validateCard(card) {
     return 'Minimum consignment charge must be zero or more.';
   }
 
-  const maxTableWeight = Number(card.rateTableMaxKg);
+  const documentTableMax = Number(card.documentTableMaxKg);
+  const cargoTableMax = Number(card.cargoTableMaxKg);
   if (
-    !hasNumber(card.rateTableMaxKg) ||
-    maxTableWeight <= 0 ||
-    maxTableWeight > 20
+    !hasNumber(card.documentTableMaxKg) ||
+    documentTableMax < DOCUMENT_FIRST_SLAB_KG ||
+    documentTableMax > 20
   ) {
-    return 'Document table limit must be greater than 0 and no more than 20 kg.';
+    return `Document table limit must be at least ${DOCUMENT_FIRST_SLAB_KG} kg and no more than 20 kg.`;
+  }
+
+  if (
+    !hasNumber(card.cargoTableMaxKg) ||
+    cargoTableMax < 1 ||
+    cargoTableMax > 100
+  ) {
+    return 'Cargo table limit must be at least 1 kg and no more than 100 kg.';
   }
 
   for (const service of SERVICES) {
@@ -203,25 +222,16 @@ function validateCard(card) {
 
     if (!hasServiceRate) continue;
 
-    const rawStep = card[service.stepField];
-    const step = Number(rawStep);
-    if (
-      rawStep === '' ||
-      !Number.isFinite(step) ||
-      (service.kind === 'slab' ? step <= 0 : step < 0)
-    ) {
-      return `${service.label}: enter a valid ${service.stepLabel.toLowerCase()}.`;
-    }
-    if (step > 10000) {
-      return `${service.label}: ${service.stepLabel.toLowerCase()} must not exceed 10,000.`;
-    }
-    if (
-      service.kind === 'slab' &&
-      Math.floor(
-        Math.round((maxTableWeight / step) * 1e6) / 1e6
-      ) > 100
-    ) {
-      return `${service.label}: lower the table limit or increase the slab size so the printed table stays under 100 rows.`;
+    if (service.kind === 'perKg') {
+      const minimumKg = Number(card[service.stepField]);
+
+      if (
+        !Number.isFinite(minimumKg) ||
+        minimumKg < 0 ||
+        minimumKg > 10000
+      ) {
+        return `${service.label}: enter a valid ${service.stepLabel.toLowerCase()}.`;
+      }
     }
 
     for (const zone of ZONES) {
@@ -292,20 +302,37 @@ export default function CashRateCardPage() {
   });
 
   useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        setCard(normalizeCard(JSON.parse(stored)));
-        setSaved(true);
-      }
-    } catch (loadError) {
-      console.error('Unable to load the cash booking rate card:', loadError);
-      setError(
-        'The saved rate card could not be loaded. Your current edits are not affected.'
-      );
-    } finally {
-      setLoadComplete(true);
-    }
+    let active = true;
+
+    authenticatedFetch('/api/cash/rate-card')
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.error || 'Unable to load the saved rate card.');
+        }
+        return result;
+      })
+      .then((result) => {
+        if (!active) return;
+        if (result.card) {
+          setCard(normalizeCard(result.card));
+          setSaved(true);
+        }
+      })
+      .catch((loadError) => {
+        if (!active) return;
+        console.error('Unable to load the cash booking rate card:', loadError);
+        setError(
+          'The saved rate card could not be loaded. Your current edits are not affected.'
+        );
+      })
+      .finally(() => {
+        if (active) setLoadComplete(true);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const updateField = (field, value) => {
@@ -354,7 +381,7 @@ export default function CashRateCardPage() {
     [card, exampleService, example.zone, example.weight]
   );
 
-  const saveCard = () => {
+  const saveCard = async () => {
     setError('');
     setNotice('');
 
@@ -365,14 +392,23 @@ export default function CashRateCardPage() {
     }
 
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(card));
+      const response = await authenticatedFetch('/api/cash/rate-card', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ card }),
+      });
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || 'Unable to save the rate card.');
+      }
+
+      setCard(normalizeCard(result.card));
       setSaved(true);
-      setNotice('Rate card saved on this browser.');
+      setNotice('Rate card saved to Supabase.');
     } catch (saveError) {
       console.error('Unable to save the cash booking rate card:', saveError);
-      setError(
-        'Unable to save this rate card in the browser. Check available storage and try again.'
-      );
+      setError(saveError.message || 'Unable to save this rate card to Supabase.');
     }
   };
 
@@ -477,15 +513,28 @@ export default function CashRateCardPage() {
               />
             </label>
             <label className={styles.field}>
-              Print document rates through (kg)
+              Print document prices through (kg)
               <input
                 type="number"
-                min="0.01"
+                min={DOCUMENT_FIRST_SLAB_KG}
                 max="20"
-                step="0.25"
-                value={card.rateTableMaxKg}
+                step={DOCUMENT_LATER_SLAB_KG}
+                value={card.documentTableMaxKg}
                 onChange={(event) =>
-                  updateField('rateTableMaxKg', event.target.value)
+                  updateField('documentTableMaxKg', event.target.value)
+                }
+              />
+            </label>
+            <label className={styles.field}>
+              Print cargo prices through (kg)
+              <input
+                type="number"
+                min="1"
+                max="100"
+                step="1"
+                value={card.cargoTableMaxKg}
+                onChange={(event) =>
+                  updateField('cargoTableMaxKg', event.target.value)
                 }
               />
             </label>
@@ -534,19 +583,27 @@ export default function CashRateCardPage() {
             <div className={styles.serviceEditor} key={service.key}>
               <div className={styles.serviceHeading}>
                 <h3>{service.label}</h3>
-                <label className={styles.compactField}>
-                  {service.stepLabel}
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={card[service.stepField]}
-                    onChange={(event) =>
-                      updateField(service.stepField, event.target.value)
-                    }
-                    aria-label={`${service.label} ${service.stepLabel.toLowerCase()}`}
-                  />
-                </label>
+                {service.kind === 'slab' ? (
+                  <span className={styles.compactField}>
+                    First band: {formatWeight(DOCUMENT_FIRST_SLAB_KG)} kg;
+                    second: {formatWeight(DOCUMENT_FIRST_SLAB_KG * 2)} kg;
+                    then {formatWeight(DOCUMENT_LATER_SLAB_KG)} kg increments
+                  </span>
+                ) : (
+                  <label className={styles.compactField}>
+                    {service.stepLabel}
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={card[service.stepField]}
+                      onChange={(event) =>
+                        updateField(service.stepField, event.target.value)
+                      }
+                      aria-label={`${service.label} ${service.stepLabel.toLowerCase()}`}
+                    />
+                  </label>
+                )}
               </div>
               <div className={styles.tableScroll}>
                 <table className={styles.editTable}>
@@ -556,13 +613,13 @@ export default function CashRateCardPage() {
                       {service.kind === 'slab' ? (
                         <>
                           <th scope="col">
-                            Up to {formatWeight(card[service.stepField])} kg (₹)
+                            Up to {formatWeight(DOCUMENT_FIRST_SLAB_KG)} kg (₹)
                           </th>
                           <th scope="col">
-                            Up to {formatWeight(Number(card[service.stepField]) * 2)} kg (₹)
+                            Up to {formatWeight(DOCUMENT_FIRST_SLAB_KG * 2)} kg (₹)
                           </th>
                           <th scope="col">
-                            Each later {formatWeight(card[service.stepField])} kg (₹)
+                            Each later {formatWeight(DOCUMENT_LATER_SLAB_KG)} kg (₹)
                           </th>
                         </>
                       ) : (
@@ -582,7 +639,7 @@ export default function CashRateCardPage() {
                               <RateInput
                                 value={rate.first}
                                 label={`${service.label}, ${zone.label}, rate up to ${formatWeight(
-                                  card[service.stepField]
+                                  DOCUMENT_FIRST_SLAB_KG
                                 )} kilograms`}
                                 onChange={(value) =>
                                   updateRate(service.key, zone.key, 'first', value)
@@ -595,7 +652,7 @@ export default function CashRateCardPage() {
                               <RateInput
                                 value={rate.second}
                                 label={`${service.label}, ${zone.label}, rate up to ${formatWeight(
-                                  Number(card[service.stepField]) * 2
+                                  DOCUMENT_FIRST_SLAB_KG * 2
                                 )} kilograms`}
                                 onChange={(value) =>
                                   updateRate(service.key, zone.key, 'second', value)
@@ -757,9 +814,10 @@ export default function CashRateCardPage() {
               <h4>Document: use the price for the highest weight band reached</h4>
               <p>
                 Example local rates: up to 0.25 kg ₹60; above 0.25 kg and up to
-                0.5 kg ₹80; each later 0.25 kg ₹25. A 0.62 kg parcel rounds up
-                to 0.75 kg, so freight = ₹80 + ₹25 = <strong>₹105</strong>. At
+                0.5 kg ₹80; each later 0.5 kg ₹25. A 0.62 kg parcel rounds up
+                to 1 kg, so freight = ₹80 + ₹25 = <strong>₹105</strong>. At
                 10% fuel surcharge, add ₹10.50; total is ₹115.50 before tax.
+                A 1.1 kg parcel rounds up to 1.5 kg.
               </p>
             </article>
             <article>
@@ -792,9 +850,9 @@ export default function CashRateCardPage() {
           </div>
 
           <div className={styles.printIntro}>
-            Document tables show the freight price for each chargeable weight
-            band and destination. The configured fuel surcharge and applicable
-            taxes are shown separately below.
+            Document and cargo tables show the freight price for each
+            chargeable weight and destination. The configured fuel surcharge
+            and applicable taxes are shown separately below.
           </div>
 
           <div className={styles.printTables}>
@@ -848,8 +906,8 @@ export default function CashRateCardPage() {
                           {weightBands.length === 0 && (
                             <tr>
                               <td colSpan={displayZones.length + 1}>
-                                Enter a valid slab size and table limit to show
-                                weight rows.
+                                Set a document table limit of at least 0.25 kg
+                                to show weight rows.
                               </td>
                             </tr>
                           )}
@@ -861,50 +919,67 @@ export default function CashRateCardPage() {
               }
             )}
 
-            <section
-              className={styles.printRateSection}
-              aria-label="Cargo rates"
-            >
-              <h3>Cargo rates</h3>
-              <div className={styles.tableScroll}>
-                <table className={styles.printTable}>
-                  <thead>
-                    <tr>
-                      <th scope="col">Service</th>
-                      {displayZones.map((zone) => (
-                        <th scope="col" key={zone.key}>
-                          {zone.label}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {SERVICES.filter((service) => service.kind === 'perKg').map(
-                      (service) => (
-                        <tr key={service.key}>
-                          <th scope="row">
-                            {service.label}
-                            <small>
-                              Per kg; minimum {card[service.stepField] || '—'} kg
-                            </small>
-                          </th>
-                          {displayZones.map((zone) => {
-                            const rate = card.rates[service.key][zone.key];
-                            return (
-                              <td key={zone.key}>
-                                {hasNumber(rate.extra)
-                                  ? `${formatMoney(rate.extra)} / kg`
-                                  : 'Quote on request'}
+            {SERVICES.filter((service) => service.kind === 'perKg').map(
+              (service) => {
+                const weightBands = getCargoWeightBands(card, service);
+
+                return (
+                  <section
+                    className={styles.printRateSection}
+                    key={service.key}
+                    aria-label={`${service.label} weight rates`}
+                  >
+                    <h3>{service.label}</h3>
+                    <div className={styles.tableScroll}>
+                      <table className={styles.printTable}>
+                        <thead>
+                          <tr>
+                            <th scope="col">Actual weight</th>
+                            {displayZones.map((zone) => (
+                              <th scope="col" key={zone.key}>
+                                {zone.label}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {weightBands.map((weight) => (
+                            <tr key={weight}>
+                              <th scope="row">
+                                Up to {formatWeight(weight)} kg
+                              </th>
+                              {displayZones.map((zone) => {
+                                const price = calculateCashBookingPrice(
+                                  card,
+                                  service,
+                                  zone.key,
+                                  weight
+                                );
+
+                                return (
+                                  <td key={zone.key}>
+                                    {price
+                                      ? formatMoney(price.freight)
+                                      : 'Quote on request'}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          ))}
+                          {weightBands.length === 0 && (
+                            <tr>
+                              <td colSpan={displayZones.length + 1}>
+                                Set a valid weight table limit to show rows.
                               </td>
-                            );
-                          })}
-                        </tr>
-                      )
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+                );
+              }
+            )}
           </div>
 
           <div className={styles.printTerms}>
