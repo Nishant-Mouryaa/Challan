@@ -1160,7 +1160,7 @@ const buildKycAuthorizationDefaults = (data = {}) => {
 /* =============== REGISTRY =============== */
 export const EXTRA_DOCS = [
   { id: 'packing', label: 'Packing List', file: 'Packing-List', build: (data) => overlayCommercial('packing', buildPackingListDefaults(data), data),
-    fields: packingFields, Sheet: PackingListSheet, side: 12, margins: { top: 12, bottom: 10 }, letterhead: false },
+    fields: packingFields, Sheet: PackingListSheet, side: 12, margins: { top: 12, bottom: 10 }, letterhead: true },
   { id: 'sli', label: 'DHL SLI', file: 'DHL-SLI', build: (data) => overlayCommercial('sli', buildSliDefaults(data), data),
     fields: sliFields, Sheet: SliSheet, side: 6, margins: { top: 8, bottom: 8 }, letterhead: false },
   { id: 'annexure', label: 'Annexure-A', file: 'Annexure-A', build: (data) => overlayCommercial('annexure', buildAnnexureDefaults(data), data),
