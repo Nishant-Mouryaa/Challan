@@ -1227,7 +1227,7 @@ const ExportDocumentsModal = ({
       extraDocuments.fedex_authorization =
         values.fedex_authorization;
 
-      await onSave({
+      const saveResult = await onSave({
         certificate: values.cert,
         authorizationLetter: values.letter,
         extraDocuments,
@@ -1238,9 +1238,9 @@ const ExportDocumentsModal = ({
 
       setNotice({
         type: 'success',
-        text:
-          'Document changes applied. Save or update the invoice ' +
-          'to keep them permanently.',
+        text: saveResult?.persisted
+          ? 'Document changes saved to the invoice.'
+          : 'Document changes applied. Save the invoice to keep them permanently.',
       });
     } catch (error) {
       console.error('Applying document changes failed:', error);

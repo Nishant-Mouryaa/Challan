@@ -1,0 +1,16 @@
+export const INTERNATIONAL_EXPORTER_PROFILE_FIELDS = [
+  ['gstin', 'Exporter GSTIN'],
+  ['iecCode', 'IEC code'],
+  ['iecBankCode', 'IEC branch code'],
+  ['pan', 'PAN'],
+  ['adCode', 'Bank AD code'],
+  ['contactPerson', 'Exporter contact person'],
+  ['exporterEmail', 'Exporter email'],
+  ['exporterMobile', 'Exporter mobile'],
+  ['stateOfOrigin', 'State of origin'],
+  ['districtOfOrigin', 'District of origin'],
+  ['portOfLoading', 'Port of loading'],
+  ['signatoryName', 'Authorised signatory'],
+  ['signatoryDesignation', 'Signatory designation'],
+  ['signatoryMobile', 'Signatory mobile'],
+];

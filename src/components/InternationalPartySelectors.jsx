@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import SenderSelector from './SenderSelector';
 import ClientSelector from './ClientSelector';
 import { authenticatedFetch } from '../lib/supabaseClient';
+import { INTERNATIONAL_EXPORTER_PROFILE_FIELDS } from '../data/internationalExporterProfile.mjs';
 import styles from '../styles/invoiceWorkspace.module.css';
 
 const InternationalPartySelectors = ({
@@ -18,6 +19,64 @@ const InternationalPartySelectors = ({
   const [loadingPreviousConsignees, setLoadingPreviousConsignees] =
     useState(false);
   const [previousConsigneesError, setPreviousConsigneesError] = useState('');
+  const [exporterProfileError, setExporterProfileError] = useState('');
+
+  useEffect(() => {
+    if (!showSender || !invoiceData.senderId) return undefined;
+
+    let cancelled = false;
+
+    const loadExporterProfile = async () => {
+      setExporterProfileError('');
+
+      try {
+        const response = await authenticatedFetch(
+          `/api/exporter-profile?senderId=${encodeURIComponent(
+            invoiceData.senderId
+          )}`
+        );
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(result.error || 'Unable to load exporter profile.');
+        }
+
+        if (!cancelled && result.profile) {
+          const blankProfileValues = Object.fromEntries(
+            INTERNATIONAL_EXPORTER_PROFILE_FIELDS
+              .filter(([field]) => field !== 'gstin')
+              .filter(([field]) => !String(invoiceData[field] || '').trim())
+              .map(([field]) => [field, result.profile[field] || ''])
+          );
+
+          if (Object.keys(blankProfileValues).length > 0) {
+            updateInvoiceData(blankProfileValues);
+          }
+          if (!String(consignor.gstin || '').trim() && result.profile.gstin) {
+            updateConsignorDetails({ gstin: result.profile.gstin });
+          }
+        }
+      } catch (error) {
+        console.error('Unable to load saved exporter profile:', error);
+        if (!cancelled) {
+          setExporterProfileError(
+            'Saved exporter details could not be loaded. You can still enter them manually.'
+          );
+        }
+      }
+    };
+
+    loadExporterProfile();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    invoiceData.senderId,
+    showSender,
+    updateInvoiceData,
+    updateConsignorDetails,
+  ]);
 
   useEffect(() => {
     if (!showReceiver) return undefined;
@@ -94,7 +153,19 @@ const InternationalPartySelectors = ({
   const selectSender = (sender) => {
     if (!sender) return;
 
-    updateInvoiceData({ senderId: sender.id });
+    const changedSender =
+      String(invoiceData.senderId || '') !== String(sender.id);
+    updateInvoiceData({
+      senderId: sender.id,
+      ...(changedSender
+        ? Object.fromEntries(
+            INTERNATIONAL_EXPORTER_PROFILE_FIELDS.map(([field]) => [
+              field,
+              '',
+            ])
+          )
+        : {}),
+    });
     updateConsignorDetails({
       company: sender.company || '',
       address: sender.address || '',
@@ -102,6 +173,7 @@ const InternationalPartySelectors = ({
       city: sender.city || '',
       pin: sender.pin || '',
       phone: sender.contactNo || '',
+      gstin: changedSender ? '' : consignor.gstin || '',
     });
   };
 
@@ -138,25 +210,32 @@ const InternationalPartySelectors = ({
   return (
     <>
       {showSender && (
-        <SenderSelector
-          senderId={invoiceData.senderId}
-          senderDetails={{
-            company: consignor.company || '',
-            address: consignor.address || '',
-            area: consignor.area || '',
-            city: consignor.city || '',
-            pin: consignor.pin || '',
-            contactNo: consignor.phone || '',
-          }}
-          onSenderSelect={selectSender}
-          onSenderDetailsChange={(details) =>
-            updateConsignorDetails({
-              ...details,
-              phone: details.contactNo,
-            })
-          }
-          showDetails={false}
-        />
+        <>
+          <SenderSelector
+            senderId={invoiceData.senderId}
+            senderDetails={{
+              company: consignor.company || '',
+              address: consignor.address || '',
+              area: consignor.area || '',
+              city: consignor.city || '',
+              pin: consignor.pin || '',
+              contactNo: consignor.phone || '',
+            }}
+            onSenderSelect={selectSender}
+            onSenderDetailsChange={(details) =>
+              updateConsignorDetails({
+                ...details,
+                phone: details.contactNo,
+              })
+            }
+            showDetails={false}
+          />
+          {exporterProfileError && (
+            <div className={`${styles.alert} ${styles.errorAlert}`} role="alert">
+              {exporterProfileError}
+            </div>
+          )}
+        </>
       )}
       {showReceiver && (
         <div className={styles.partySelectorOptions}>

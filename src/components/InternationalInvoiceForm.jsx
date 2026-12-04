@@ -15,6 +15,7 @@ import InternationalPartySelectors from './InternationalPartySelectors';
 import { useInternationalInvoice } from '../hooks/useInternationalInvoice';
 import { getMode } from '../data/invoiceModes';
 import { authenticatedFetch } from '../lib/supabaseClient';
+import { INTERNATIONAL_EXPORTER_PROFILE_FIELDS } from '../data/internationalExporterProfile.mjs';
 
 /* =========================================================
    REUSABLE FIELD
@@ -145,6 +146,8 @@ const InternationalInvoiceForm = ({ invoiceId = null }) => {
   const [savedInvoiceId, setSavedInvoiceId] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [message, setMessage] = useState(null);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileNotice, setProfileNotice] = useState('');
 
   const isEditing = Boolean(invoiceId);
   const activeInvoiceId = invoiceId || savedInvoiceId;
@@ -235,6 +238,77 @@ const InternationalInvoiceForm = ({ invoiceId = null }) => {
 
   const updateReceiver = (key) => (value) =>
     updateConsigneeDetails({ [key]: value });
+
+  const saveExporterProfile = async () => {
+    if (!invoiceData.senderId) {
+      setProfileNotice('Select a saved sender before saving an exporter profile.');
+      return;
+    }
+
+    setProfileSaving(true);
+    setProfileNotice('');
+
+    try {
+      const profile = Object.fromEntries(
+        INTERNATIONAL_EXPORTER_PROFILE_FIELDS.map(([field]) => [
+          field,
+          String(field === 'gstin' ? consignor.gstin || '' : invoiceData[field] || ''),
+        ])
+      );
+      const response = await authenticatedFetch(
+        `/api/exporter-profile?senderId=${encodeURIComponent(
+          invoiceData.senderId
+        )}`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ profile }),
+        }
+      );
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || 'Unable to save the exporter profile.');
+      }
+
+      const { gstin, ...profileFields } = result.profile;
+      updateInvoiceData(profileFields);
+      updateConsignorDetails({ gstin: gstin || '' });
+      setProfileNotice('Exporter profile saved for this sender.');
+    } catch (error) {
+      console.error('Unable to save exporter profile:', error);
+      setProfileNotice(
+        error instanceof Error
+          ? error.message
+          : 'Unable to save the exporter profile.'
+      );
+    } finally {
+      setProfileSaving(false);
+    }
+  };
+
+  const applySupportingDocuments = async (supportingDocuments) => {
+    const updatedInvoice = { ...invoiceData, supportingDocuments };
+
+    if (activeInvoiceId) {
+      const response = await authenticatedFetch(
+        `/api/international-invoices/${encodeURIComponent(activeInvoiceId)}`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updatedInvoice),
+        }
+      );
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || 'Unable to save supporting documents.');
+      }
+    }
+
+    updateInvoiceData({ supportingDocuments });
+    return { persisted: Boolean(activeInvoiceId) };
+  };
 
   const rootField = (key, label, options = {}) => (
     <InputField
@@ -643,6 +717,47 @@ const InternationalInvoiceForm = ({ invoiceId = null }) => {
                     }
                   />
                 </div>
+
+                <div>
+                  <h3>Reusable exporter details</h3>
+                  <p className={s.fieldHint}>
+                    These values can prefill the packing list, DHL SLI, and
+                    related supporting documents for the selected sender.
+                  </p>
+                  <div className={s.gridTwo}>
+                    {INTERNATIONAL_EXPORTER_PROFILE_FIELDS.map(
+                      ([field, label]) =>
+                        field === 'gstin'
+                          ? senderField(field, label, {
+                              maxLength: 15,
+                              autoComplete: 'off',
+                            })
+                          : rootField(field, label, {
+                              type:
+                                field === 'exporterEmail'
+                                  ? 'email'
+                                  : field.toLowerCase().includes('mobile')
+                                    ? 'tel'
+                                    : 'text',
+                              maxLength: 160,
+                              autoComplete: 'off',
+                            })
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className={`${s.button} ${s.primaryButton}`}
+                    onClick={saveExporterProfile}
+                    disabled={profileSaving || !invoiceData.senderId}
+                  >
+                    {profileSaving ? 'Saving exporter profile…' : 'Save exporter profile'}
+                  </button>
+                  {profileNotice && (
+                    <p className={s.fieldHint} role="status">
+                      {profileNotice}
+                    </p>
+                  )}
+                </div>
               </FormSection>
 
               {/* ================= RECIPIENT ================= */}
@@ -890,7 +1005,8 @@ const InternationalInvoiceForm = ({ invoiceId = null }) => {
 
               <p className={s.summaryHint}>
                 Apply document edits in the Document Center,
-                then save this invoice to retain them.
+                and they will be saved with this invoice. New invoices must
+                be saved once before document edits can be stored.
               </p>
             </div>
           </aside>
@@ -908,9 +1024,7 @@ const InternationalInvoiceForm = ({ invoiceId = null }) => {
         <ExportDocumentsModal
           invoiceData={invoiceData}
           onClose={() => setShowDocs(false)}
-          onSave={(supportingDocuments) =>
-            updateInvoiceData({ supportingDocuments })
-          }
+          onSave={applySupportingDocuments}
         />
       )}
     </div>
