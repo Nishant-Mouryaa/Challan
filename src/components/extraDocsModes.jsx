@@ -1,5 +1,6 @@
 import React from 'react';
 import x from '../styles/extraDocs.module.css';
+import { getCarrier } from '../data/carriers';
 
 /*
  * Extra documents for the invoice modes. They reuse the letter styles from the
@@ -37,13 +38,13 @@ const MedicineSheet = ({ d }) => (
 
     <div className={x.indTo}>
       <div>TO</div>
-      <div>DHL EXPRESS LTD</div>
+      <div>{d.carrierName || 'DHL EXPRESS LTD'}</div>
       <div>MUMBAI</div>
     </div>
 
     <div className={x.indBody}>
       <p>
-        WE HEREBY DECLARE THAT THE MEDICINES LISTED BELOW, BEING SENT THROUGH DHL EXPRESS LTD
+        WE HEREBY DECLARE THAT THE MEDICINES LISTED BELOW, BEING SENT THROUGH {d.carrierName || 'DHL EXPRESS LTD'}
         UNDER AWB NO {d.awbNo}, ARE FOR THE PERSONAL USE OF {d.patientName}
         {d.prescriptionRef ? ` AS PER PRESCRIPTION (${d.prescriptionRef})` : ''} AND ARE NOT FOR
         COMMERCIAL SALE OR RESALE.
@@ -76,6 +77,7 @@ const medicineFields = [
   F('date', 'Date'),
   F('companyName', 'Company name', { wide: true }),
   F('awbNo', 'AWB No'),
+  F('carrierName', 'Courier (addressee)', { wide: true }),
   F('patientName', 'Patient name'),
   F('prescriptionRef', 'Prescription reference', { wide: true }),
   F('contents', 'Medicines (one per line)', { rows: 5, wide: true }),
@@ -94,13 +96,13 @@ const ElectronicsSheet = ({ d }) => (
 
     <div className={x.indTo}>
       <div>TO</div>
-      <div>DHL EXPRESS LTD</div>
+      <div>{d.carrierName || 'DHL EXPRESS LTD'}</div>
       <div>MUMBAI</div>
     </div>
 
     <div className={x.indBody}>
       <p>
-        WE HEREBY DECLARE THE DETAILS OF THE ELECTRONIC GOODS BEING SENT THROUGH DHL EXPRESS LTD
+        WE HEREBY DECLARE THE DETAILS OF THE ELECTRONIC GOODS BEING SENT THROUGH {d.carrierName || 'DHL EXPRESS LTD'}
         UNDER AWB NO {d.awbNo}.
       </p>
       <div className={x.indRef}>
@@ -127,6 +129,7 @@ const electronicsFields = [
   F('date', 'Date'),
   F('companyName', 'Company name', { wide: true }),
   F('awbNo', 'AWB No'),
+  F('carrierName', 'Courier (addressee)', { wide: true }),
   F('condition', 'Condition'),
   F('battery', 'Battery', { wide: true }),
   F('contents', 'Contents (one per line)', { rows: 5, wide: true }),
@@ -144,6 +147,7 @@ export const MODE_DOCS = [
         date: docDate(data),
         companyName: (data.consignorDetails || {}).company || '',
         awbNo: data.awbNo || '',
+        carrierName: getCarrier(data).legalName,
         patientName: md.patientName || (data.consigneeDetails || {}).name || '',
         prescriptionRef: md.prescriptionRef || '',
         controlled: !!md.controlled,
@@ -166,6 +170,7 @@ export const MODE_DOCS = [
         date: docDate(data),
         companyName: (data.consignorDetails || {}).company || '',
         awbNo: data.awbNo || '',
+        carrierName: getCarrier(data).legalName,
         condition: md.condition || 'New',
         battery: md.battery || 'No battery',
         contents: itemsAsLines(data.items),

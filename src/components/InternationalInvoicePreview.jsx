@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import m from '../styles/challan.module.css';   // modal / buttons (already exists)
 import s from '../styles/invoice.module.css';   // new file below
 import { formatDate } from '../utils/formatters';
-import { convertAmountToWords } from '../utils/amountInWords';
+import { amountToWords } from '../utils/amountInWords';
+import { CURRENCIES, currencyName, formatMoney } from '../data/currencies';
 // all values in mm
 const LETTERHEAD_MARGINS = { top: 55, bottom: 30, left: 15, right: 15 }; // pre-printed paper
 const PLAIN_MARGINS      = { top: 14, bottom: 14, left: 15, right: 15 }; // blank paper / PDF
@@ -16,11 +17,6 @@ const SAFETY_MM = 3;           // never fill to the very last millimetre
 const FIRST_GAP_MM = 13;       // gap under the table head on page 1 (original layout)
 const CONT_GAP_MM = 2;         // gap under the table head on later pages
 
-const fmt = (n) =>
-  Number(n || 0).toLocaleString('en-IN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
 
 const printCss = `
 @media print {
@@ -45,6 +41,8 @@ const InternationalInvoicePreview = ({ invoiceData, onClose }) => {
   const consignor = invoiceData.consignorDetails || {};
   const consignee = invoiceData.consigneeDetails || {};
   const currency = invoiceData.currencyCode || '';
+  // 1,250,000.00 for USD/EUR..., 12,50,000.00 only for INR
+  const fmt = (n) => formatMoney(n, currency);
   // commercial invoices must not fall back to the "no commercial value" note
   const shipmentNote =
     invoiceData.mode === 'commercial'
@@ -348,10 +346,12 @@ const InternationalInvoicePreview = ({ invoiceData, onClose }) => {
       <div className={s.foot}>
         <div className={s.footLeft}>
           <div className={s.words}>
-            ({convertAmountToWords(Math.round(totalAmount), '').toUpperCase()}
-            {invoiceData.currencyName || currency
-              ? ` ${(invoiceData.currencyName || currency).toUpperCase()}`
-              : ''}
+            (
+            {amountToWords(totalAmount, {
+              code: currency,
+              name: invoiceData.currencyName || currencyName(currency),
+              minor: CURRENCIES[currency]?.minor || '',
+            })}
             )
           </div>
           <div className={s.blank} />

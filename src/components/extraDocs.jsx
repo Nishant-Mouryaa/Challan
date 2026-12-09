@@ -5,6 +5,7 @@ import {
   buildPackingListDefaults, buildSliDefaults, buildAnnexureDefaults, buildNonScometDefaults,
 } from '../utils/exportDocuments';
 import { MODE_DOCS, overlayCommercial } from './extraDocsModes';
+import { getCarrier } from '../data/carriers';
 
 const lines = (s) => (s || '').split('\n');
 const Tick = ({ on }) => <span className={x.tick}>{on ? '✓' : ''}</span>;
@@ -311,14 +312,14 @@ const SelfDeclarationSheet = ({ d }) => (
     
     <div className={x.sdTop}>
       <div>Date: {d.date}</div>
-      <div>To: DHL EXPRESS LTD</div>
-      <div>Name of Sales Partner: DHL</div>
+      <div>To: {d.carrierName || 'DHL EXPRESS LTD'}</div>
+      <div>Name of Sales Partner: {d.carrierShort || 'DHL'}</div>
       <div>Address: MUMBAI</div>
     </div>
 
     <div className={x.sdBody}>
       <p>
-        As a Shipper of shipment bearing DHL Awb# <strong>{d.awbNo}</strong>, I hereby declare that the Medicines being shipped to <strong>{d.recipientName}</strong> to <strong>{d.recipientCountry}</strong> are permissible for carriage to the destination country as per the prevailing statutory regulations and are also not mentioned in the Narcotic Drugs and Psychotropic Substances Act list by generic name or any trade name and it can be legally exported out of India.
+        As a Shipper of shipment bearing {d.carrierShort || 'DHL'} Awb# <strong>{d.awbNo}</strong>, I hereby declare that the Medicines being shipped to <strong>{d.recipientName}</strong> to <strong>{d.recipientCountry}</strong> are permissible for carriage to the destination country as per the prevailing statutory regulations and are also not mentioned in the Narcotic Drugs and Psychotropic Substances Act list by generic name or any trade name and it can be legally exported out of India.
       </p>
       <p>
         I / We declare that we have given accurate and up-to-date contact information in the waybill and shipment documents, including name, address, telephone/mobile number and email address. KYC documents are true and verifiable with original KYC documents. I / We are fully aware that if Shipment related information are found to be incorrect or misleading, I/We will take complete responsibility and will cooperate in any incident of reported violation and legal proceedings as per law.
@@ -356,21 +357,21 @@ const IndemnitySheet = ({ d }) => (
     
     <div className={x.indTitle}>
       {d.companyName} <br /><br />
-      INDEMINITY LETTER / DECLARATION FOR FRAGILE SHIPMENTS
+      INDEMNITY LETTER / DECLARATION FOR FRAGILE SHIPMENTS
     </div>
 
     <div className={x.indTo}>
       <div>TO</div>
-      <div>DHL EXPRESS LTD</div>
+      <div>{d.carrierName || 'DHL EXPRESS LTD'}</div>
       <div>MUMBAI</div>
     </div>
 
     <div className={x.indBody}>
       <p>
-        WE HEREBY UNDERTAKE TO SEND OUR CONISGNMENT THROUGH DHL EXPRESS LTD BEING FULLY AWARE THAT IT IS FRAGILE ({d.contents}) & DESPITE THE BEST EFFORTS OF DHL, IT MAY BE DAMAGED IN TRANSIT.
+        WE HEREBY UNDERTAKE TO SEND OUR CONSIGNMENT THROUGH {d.carrierName || 'DHL EXPRESS LTD'} BEING FULLY AWARE THAT IT IS FRAGILE ({d.contents}) & DESPITE THE BEST EFFORTS OF {d.carrierShort || 'DHL'}, IT MAY BE DAMAGED IN TRANSIT.
       </p>
       <p>
-        THIS HAS BEEN CLEARLY EXPLAINED TO US BY DHL EXPRESS AND WE ARE ACCEPTING THIS FACTS &CONSEQUENTLY UNDERTAKE TO INDEMINITY DHL EXPRESS LTD, IN FULL AGAINST ANY CLAIMS FOR DAMAGE TO THIS FRAGILE SHIPMENT BEING SHIPPED BY US.
+        THIS HAS BEEN CLEARLY EXPLAINED TO US BY {d.carrierShort || 'DHL'} AND WE ARE ACCEPTING THESE FACTS & CONSEQUENTLY UNDERTAKE TO INDEMNIFY {d.carrierName || 'DHL EXPRESS LTD'}, IN FULL AGAINST ANY CLAIMS FOR DAMAGE TO THIS FRAGILE SHIPMENT BEING SHIPPED BY US.
       </p>
       <div className={x.indRef}>
         <div>AWB NO: {d.awbNo}</div>
@@ -770,11 +771,13 @@ const selfDeclFields = [
   F('shipperMobile', 'Shipper Mobile'), F('aadharNo', 'Aadhaar No'),
   F('recipientAddress', 'Recipient Address', { rows: 3, wide: true }),
   F('recipientCity', 'Recipient City'), F('recipientMobile', 'Recipient Mobile'),
+  F('carrierName', 'Courier (addressee)', { wide: true }),
 ];
 
 const indemnityFields = [
   F('date', 'Date'), F('companyName', 'Company Name', { wide: true }),
   F('awbNo', 'AWB No'), F('contents', 'Contents', { rows: 3, wide: true }),
+  F('carrierName', 'Courier (addressee)', { wide: true }),
 ];
 
 const nonHazardousFields = [
@@ -974,8 +977,8 @@ const buildExportAuthorityDefaults = (data = {}) => {
       packing.exporterName ||
       '',
 
-    // Taken from your attached authority-letter template.
-    courierName: 'M/s. UPS Express Pvt Ltd',
+    // Follows the courier chosen on the invoice.
+    courierName: getCarrier(data).displayName,
 
     consignmentScope: 'all export consignments',
 
@@ -1081,8 +1084,8 @@ const buildKycAuthorizationDefaults = (data = {}) => {
       'Courier Cell Sahar,\n' +
       'Mumbai 400 099',
 
-    // Blank because the attached template does not specify a courier.
-    courierName: '',
+    // Follows the courier chosen on the invoice.
+    courierName: getCarrier(data).displayName,
 
     companyName: consignor.company || packing.exporterName || '',
     signatoryName: '',
@@ -1185,7 +1188,8 @@ export const EXTRA_DOCS = [
         recipientAddress: consignee.address || '',
         recipientCity: consignee.city || '',
         recipientMobile: consignee.phone || '',
-      
+        carrierName: getCarrier(data).legalName,
+        carrierShort: getCarrier(data).short,
       };
     },
     fields: selfDeclFields, Sheet: SelfDeclarationSheet, side: 15, margins: { top: 20, bottom: 20 }, letterhead: true },
@@ -1199,6 +1203,8 @@ export const EXTRA_DOCS = [
         companyName: consignor.company || '',
         awbNo: data.awbNo || '',
         contents: goods || 'FRAGILE GOODS',
+        carrierName: getCarrier(data).legalName,
+        carrierShort: getCarrier(data).short,
       };
     },
     fields: indemnityFields, Sheet: IndemnitySheet, side: 20, margins: { top: 20, bottom: 20 }, letterhead: true },

@@ -4,19 +4,15 @@ import s from '../styles/invoiceWorkspace.module.css';
 
 import { getMode } from '../data/invoiceModes';
 import HsnCodeLookup from './HsnCodeLookup';
+import { formatMoney } from '../data/currencies';
 
 const numberValue = (value) => {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
-const formatAmount = (quantity, rate) =>
-  (
-    numberValue(quantity) * numberValue(rate)
-  ).toLocaleString('en-IN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+const formatAmount = (quantity, rate, currencyCode) =>
+  formatMoney(numberValue(quantity) * numberValue(rate), currencyCode);
 
 const InternationalInvoiceItems = ({
   items = [],
@@ -93,7 +89,8 @@ const InternationalInvoiceItems = ({
                       {currencyCode || ''}{' '}
                       {formatAmount(
                         item.quantity,
-                        item.ratePerPiece
+                        item.ratePerPiece,
+                        currencyCode
                       )}
                     </strong>
                   </div>
@@ -174,8 +171,8 @@ const InternationalInvoiceItems = ({
                     <input
                       id={`${prefix}-quantity`}
                       type="number"
-                      min="1"
-                      step="1"
+                      min="0"
+                      step="any"
                       required
                       value={item.quantity ?? ''}
                       onChange={(event) =>

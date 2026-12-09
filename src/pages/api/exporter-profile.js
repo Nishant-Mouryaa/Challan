@@ -12,17 +12,21 @@ function cleanProfile(value) {
   const body = requireObject(value);
 
   return Object.fromEntries(
-    INTERNATIONAL_EXPORTER_PROFILE_FIELDS.map(([field]) => {
+    INTERNATIONAL_EXPORTER_PROFILE_FIELDS.map(([field, , max]) => {
+      const limit = max || FIELD_MAX_LENGTH;
       const fieldValue = body[field] ?? '';
 
       if (typeof fieldValue !== 'string') {
         throw apiError(400, `${field} must be text.`);
       }
 
-      const normalized = fieldValue.normalize('NFKC').trim();
+      const normalized =
+        field === 'declaration'
+          ? fieldValue.normalize('NFKC').replace(/\r\n/g, '\n').trim()
+          : fieldValue.normalize('NFKC').trim();
 
-      if (normalized.length > FIELD_MAX_LENGTH) {
-        throw apiError(400, `${field} must not exceed ${FIELD_MAX_LENGTH} characters.`);
+      if (normalized.length > limit) {
+        throw apiError(400, `${field} must not exceed ${limit} characters.`);
       }
 
       return [field, normalized];
@@ -79,4 +83,4 @@ export default withMisWorkspace(
   }
 );
 
-export const config = { api: { bodyParser: { sizeLimit: '16kb' } } };
+export const config = { api: { bodyParser: { sizeLimit: '32kb' } } };

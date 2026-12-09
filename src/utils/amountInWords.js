@@ -90,5 +90,73 @@ export const convertAmountToWords = (amount, currencyPrefix = 'Rupees') => {
   return currencyPrefix ? `${currencyPrefix} ${words}` : words;
 };
 
-// Test
-// console.log(convertAmountToWords(47200)); // Rupees Forty Seven Thousand Two Hundred
+
+
+/* ------------------------------------------------------------------
+   Invoice amounts in foreign currencies
+   ------------------------------------------------------------------ */
+
+const INTL_SCALES = ['', 'Thousand', 'Million', 'Billion', 'Trillion'];
+
+/** Whole number in words using the international system (million, billion). */
+const wholeToWordsIntl = (value) => {
+  let n = Math.floor(Math.abs(value));
+  if (n === 0) return 'Zero';
+  const parts = [];
+  let scale = 0;
+  while (n > 0 && scale < INTL_SCALES.length) {
+    const chunk = n % 1000;
+    if (chunk) {
+      parts.unshift(
+        `${convertThreeDigits(chunk)}${INTL_SCALES[scale] ? ` ${INTL_SCALES[scale]}` : ''}`
+      );
+    }
+    n = Math.floor(n / 1000);
+    scale++;
+  }
+  return parts.join(' ');
+};
+
+/** Whole number in words using lakh / crore. Handles any size. */
+const wholeToWordsIndian = (value) => {
+  let n = Math.floor(Math.abs(value));
+  if (n === 0) return 'Zero';
+  const crore = Math.floor(n / 10000000);
+  n %= 10000000;
+  const lakh = Math.floor(n / 100000);
+  n %= 100000;
+  const thousand = Math.floor(n / 1000);
+  n %= 1000;
+  const parts = [];
+  if (crore) parts.push(`${wholeToWordsIndian(crore)} Crore`);
+  if (lakh) parts.push(`${convertTwoDigits(lakh)} Lakh`);
+  if (thousand) parts.push(`${convertTwoDigits(thousand)} Thousand`);
+  if (n) parts.push(convertThreeDigits(n));
+  return parts.join(' ');
+};
+
+/**
+ * Invoice total in words, keeping the decimals.
+ *   amountToWords(1250.75, { name: 'US DOLLARS', minor: 'CENTS' })
+ *   -> "ONE THOUSAND TWO HUNDRED FIFTY AND SEVENTY FIVE CENTS US DOLLARS"
+ * Rupees use lakh/crore; every other currency uses million/billion.
+ */
+export const amountToWords = (
+  amount,
+  { code = '', name = '', minor = '' } = {}
+) => {
+  const total = Math.round((Number(amount) || 0) * 100);
+  const whole = Math.floor(Math.abs(total) / 100);
+  const cents = Math.abs(total) % 100;
+  const indian = String(code).toUpperCase() === 'INR';
+
+  let words = indian ? wholeToWordsIndian(whole) : wholeToWordsIntl(whole);
+  if (total < 0) words = `Minus ${words}`;
+  if (cents) {
+    words += minor
+      ? ` and ${convertTwoDigits(cents)} ${minor}`
+      : ` and ${String(cents).padStart(2, '0')}/100`;
+  }
+  const label = name || code;
+  return `${words}${label ? ` ${label}` : ''}`.toUpperCase();
+};

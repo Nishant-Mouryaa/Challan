@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
-import { convertAmountToWords } from '../utils/amountInWords';
+import { amountToWords } from '../utils/amountInWords';
+import { CURRENCIES, currencyName, round2 } from '../data/currencies';
 import { authenticatedFetch } from '../lib/supabaseClient';
 import { buildInitialInvoice, EMPTY_ITEM } from '../data/internationalInvoicePresets';
 import {
@@ -11,7 +12,7 @@ import {
 } from '../data/invoiceModes';
 
 const calculateTotal = (items) =>
-  items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+  round2(items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0));
 
 /** Pure helper: switch an invoice object to a mode, keeping anything the user typed. */
 const withMode = (data, modeId) => {
@@ -133,8 +134,9 @@ export const useInternationalInvoice = (initialData = null) => {
       items[index] = { ...items[index], ...updates };
 
       if (updates.quantity !== undefined || updates.ratePerPiece !== undefined) {
-        items[index].amount =
-          (Number(items[index].quantity) || 0) * (Number(items[index].ratePerPiece) || 0);
+        items[index].amount = round2(
+          (Number(items[index].quantity) || 0) * (Number(items[index].ratePerPiece) || 0)
+        );
       }
 
       items[index].details = buildItemDetails(items[index], prev.mode);
@@ -155,9 +157,12 @@ export const useInternationalInvoice = (initialData = null) => {
 
   const getAmountInWords = useCallback(
     (amount) => {
-      const words = convertAmountToWords(Math.round(amount), '');
-      const currency = invoiceData.currencyName || invoiceData.currencyCode;
-      return currency ? `${words} ${currency}` : words;
+      const code = invoiceData.currencyCode || '';
+      return amountToWords(amount, {
+        code,
+        name: invoiceData.currencyName || currencyName(code),
+        minor: CURRENCIES[code]?.minor || '',
+      });
     },
     [invoiceData.currencyCode, invoiceData.currencyName]
   );

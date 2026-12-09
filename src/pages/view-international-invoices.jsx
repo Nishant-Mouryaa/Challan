@@ -129,6 +129,12 @@ const paths = {
       <path d="m14 5 5 5" />
     </>
   ),
+  copy: (
+    <>
+      <rect x="9" y="9" width="12" height="12" rx="2" />
+      <path d="M5 15V5a2 2 0 0 1 2-2h10" />
+    </>
+  ),
   trash: (
     <>
       <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7" />
@@ -513,6 +519,17 @@ const InvoiceDetailsModal = ({ invoice, onClose }) => {
           >
             Close
           </button>
+
+          <Link
+            href={{
+              pathname: '/international-invoice',
+              query: { from: invoice.id },
+            }}
+            className={`${s.button} ${s.secondaryButton}`}
+          >
+            <Icon name="copy" size={16} />
+            Duplicate
+          </Link>
 
           <Link
             href={{
@@ -1105,6 +1122,18 @@ export default function ViewInternationalInvoices() {
                                 title="Edit invoice"
                               >
                                 <Icon name="edit" size={16} />
+                              </Link>
+
+                              <Link
+                                href={{
+                                  pathname: '/international-invoice',
+                                  query: { from: invoice.id },
+                                }}
+                                className={s.actionButton}
+                                aria-label={`Duplicate invoice ${invoice.invoiceNo || ''}`}
+                                title="Duplicate as a new invoice"
+                              >
+                                <Icon name="copy" size={16} />
                               </Link>
 
                               <button

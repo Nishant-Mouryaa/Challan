@@ -43,6 +43,7 @@ export const DOC_LABELS = {
   scomet: 'Non-SCOMET Declaration',
   medicine_decl: 'Medicine Declaration',
   electronics_decl: 'Electronics Declaration',
+  cert: 'Non-Hazardous Certificate',
 };
 
 export const MODES = {

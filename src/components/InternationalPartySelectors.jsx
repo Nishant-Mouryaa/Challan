@@ -2,7 +2,10 @@ import React, { useEffect, useState } from 'react';
 import SenderSelector from './SenderSelector';
 import ClientSelector from './ClientSelector';
 import { authenticatedFetch } from '../lib/supabaseClient';
-import { INTERNATIONAL_EXPORTER_PROFILE_FIELDS } from '../data/internationalExporterProfile.mjs';
+import {
+  INTERNATIONAL_EXPORTER_PROFILE_FIELDS,
+  PROFILE_PREFERENCE_FIELDS,
+} from '../data/internationalExporterProfile.mjs';
 import styles from '../styles/invoiceWorkspace.module.css';
 
 const InternationalPartySelectors = ({
@@ -110,8 +113,10 @@ const InternationalPartySelectors = ({
             company: consigneeDetails.company || '',
             address: consigneeDetails.address || '',
             city: consigneeDetails.city || '',
+            pin: consigneeDetails.pin || '',
             country: consigneeDetails.country || '',
             phone: consigneeDetails.phone || '',
+            email: consigneeDetails.email || '',
           };
           const normalizedDetails = Object.values(details)
             .map((value) => String(value).trim().replace(/\s+/g, ' ').toLowerCase())
@@ -159,10 +164,9 @@ const InternationalPartySelectors = ({
       senderId: sender.id,
       ...(changedSender
         ? Object.fromEntries(
-            INTERNATIONAL_EXPORTER_PROFILE_FIELDS.map(([field]) => [
-              field,
-              '',
-            ])
+            INTERNATIONAL_EXPORTER_PROFILE_FIELDS.filter(
+              ([field]) => !PROFILE_PREFERENCE_FIELDS.includes(field)
+            ).map(([field]) => [field, ''])
           )
         : {}),
     });
@@ -189,8 +193,10 @@ const InternationalPartySelectors = ({
       company: client.company || '',
       address: client.address || '',
       city: client.city || '',
+      pin: client.pin || '',
       country: client.country || '',
       phone: client.contactNo || '',
+      email: client.email || '',
     });
   };
 

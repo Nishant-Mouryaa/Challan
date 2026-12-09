@@ -15,7 +15,17 @@ import InternationalPartySelectors from './InternationalPartySelectors';
 import { useInternationalInvoice } from '../hooks/useInternationalInvoice';
 import { getMode } from '../data/invoiceModes';
 import { authenticatedFetch } from '../lib/supabaseClient';
-import { INTERNATIONAL_EXPORTER_PROFILE_FIELDS } from '../data/internationalExporterProfile.mjs';
+import {
+  INTERNATIONAL_EXPORTER_PROFILE_FIELDS,
+  PROFILE_FIELDS_WITH_OWN_INPUT,
+} from '../data/internationalExporterProfile.mjs';
+import { CARRIER_LIST } from '../data/carriers';
+import {
+  CURRENCIES,
+  currencyForCountry,
+  currencyName,
+  formatMoney,
+} from '../data/currencies';
 
 /* =========================================================
    REUSABLE FIELD
@@ -115,7 +125,51 @@ const SECTION_LINKS = [
    FORM
    ========================================================= */
 
-const InternationalInvoiceForm = ({ invoiceId = null }) => {
+const NUMBER_MODE_KEY = 'intlInvoiceNumberMode';
+
+const readNumberMode = () => {
+  if (typeof window === 'undefined') return 'auto';
+  try {
+    return window.localStorage.getItem(NUMBER_MODE_KEY) === 'manual'
+      ? 'manual'
+      : 'auto';
+  } catch {
+    return 'auto';
+  }
+};
+
+/** What a copied invoice should NOT carry over from the original. */
+const cloneFromInvoice = (source) => {
+  const {
+    id,
+    createdAt,
+    updatedAt,
+    invoiceNo,
+    awbNo,
+    mawbNo,
+    buyersOrderNo,
+    otherRef,
+    netWeight,
+    grossWeight,
+    dimensionalWeight,
+    totalPackages,
+    supportingDocuments,
+    ...rest
+  } = source;
+
+  return {
+    ...rest,
+    invoiceDate: new Date().toISOString().split('T')[0],
+    items: (source.items || []).map((item) => ({
+      ...item,
+      returnOrder: '',
+      actualWeight: '',
+      volWeight: '',
+    })),
+  };
+};
+
+const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
   const router = useRouter();
 
   const {
@@ -141,13 +195,17 @@ const InternationalInvoiceForm = ({ invoiceId = null }) => {
   const [showDocs, setShowDocs] = useState(false);
   const [loading, setLoading] = useState(false);
   const [invoiceLoading, setInvoiceLoading] = useState(
-    Boolean(invoiceId)
+    Boolean(invoiceId || cloneFromId)
   );
+  const [numberMode, setNumberMode] = useState(readNumberMode);
+  const [numberRefresh, setNumberRefresh] = useState(0);
+  const [numberNotice, setNumberNotice] = useState('');
   const [savedInvoiceId, setSavedInvoiceId] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [message, setMessage] = useState(null);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileNotice, setProfileNotice] = useState('');
+  const [rememberProfile, setRememberProfile] = useState(true);
 
   const isEditing = Boolean(invoiceId);
   const activeInvoiceId = invoiceId || savedInvoiceId;
@@ -208,6 +266,125 @@ const InternationalInvoiceForm = ({ invoiceId = null }) => {
 
   const mode = getMode(invoiceData.mode);
 
+  const chooseNumberMode = (value) => {
+    setNumberMode(value);
+    setNumberNotice('');
+    try {
+      window.localStorage.setItem(NUMBER_MODE_KEY, value);
+    } catch {
+      // the choice just won't be remembered
+    }
+  };
+
+  // automatic mode: fill in the next free number on a new invoice
+  useEffect(() => {
+    if (isEditing || savedInvoiceId || numberMode !== 'auto') return undefined;
+
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const response = await authenticatedFetch(
+          '/api/international-invoices/next-number'
+        );
+        const result = await response.json();
+        if (!response.ok || !result.number) throw new Error();
+        if (!cancelled) {
+          updateInvoiceData({ invoiceNo: result.number });
+          setNumberNotice('');
+        }
+      } catch {
+        if (!cancelled) {
+          setNumberNotice(
+            'Could not get the next number. Switched to manual entry.'
+          );
+          setNumberMode('manual');
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isEditing, savedInvoiceId, numberMode, numberRefresh, updateInvoiceData]);
+
+  // manual numbers: warn straight away if the number is already used
+  const checkNumber = async () => {
+    const wanted = String(invoiceData.invoiceNo || '').trim();
+    if (!wanted || numberMode !== 'manual') return;
+
+    try {
+      const query = new URLSearchParams({ check: wanted });
+      if (activeInvoiceId) query.set('excludeId', activeInvoiceId);
+      const response = await authenticatedFetch(
+        `/api/international-invoices/next-number?${query}`
+      );
+      const result = await response.json();
+      if (response.ok) {
+        setNumberNotice(
+          result.taken
+            ? `Invoice number ${wanted} is already used.`
+            : ''
+        );
+      }
+    } catch {
+      // the server checks again when you save
+    }
+  };
+
+  // start a new invoice from an existing one
+  useEffect(() => {
+    if (!cloneFromId) return undefined;
+
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const response = await authenticatedFetch(
+          `/api/international-invoices/${encodeURIComponent(cloneFromId)}`
+        );
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Could not load the invoice.');
+        if (!cancelled) {
+          updateInvoiceData(cloneFromInvoice(data));
+          setMessage({
+            type: 'success',
+            text: `Copied from invoice ${data.invoiceNo || ''}. Check the details, then save.`,
+          });
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setMessage({
+            type: 'error',
+            text:
+              error instanceof Error
+                ? error.message
+                : 'Could not copy that invoice.',
+          });
+        }
+      } finally {
+        if (!cancelled) setInvoiceLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [cloneFromId, updateInvoiceData]);
+
+  const destinationCountry = (invoiceData.consigneeDetails || {}).country;
+  const suggestedCurrency = currencyForCountry(destinationCountry);
+  const hasCurrency = Boolean(invoiceData.currencyCode);
+
+  useEffect(() => {
+    if (suggestedCurrency && !hasCurrency) {
+      updateInvoiceData({
+        currencyCode: suggestedCurrency,
+        currencyName: currencyName(suggestedCurrency),
+      });
+    }
+  }, [suggestedCurrency, hasCurrency, updateInvoiceData]);
+
   const consignor = invoiceData.consignorDetails || {};
   const consignee = invoiceData.consigneeDetails || {};
 
@@ -239,14 +416,16 @@ const InternationalInvoiceForm = ({ invoiceId = null }) => {
   const updateReceiver = (key) => (value) =>
     updateConsigneeDetails({ [key]: value });
 
-  const saveExporterProfile = async () => {
+  const saveExporterProfile = async ({ silent = false } = {}) => {
     if (!invoiceData.senderId) {
-      setProfileNotice('Select a saved sender before saving an exporter profile.');
+      if (!silent) {
+        setProfileNotice('Select a saved sender before saving an exporter profile.');
+      }
       return;
     }
 
     setProfileSaving(true);
-    setProfileNotice('');
+    if (!silent) setProfileNotice('');
 
     try {
       const profile = Object.fromEntries(
@@ -274,7 +453,11 @@ const InternationalInvoiceForm = ({ invoiceId = null }) => {
       const { gstin, ...profileFields } = result.profile;
       updateInvoiceData(profileFields);
       updateConsignorDetails({ gstin: gstin || '' });
-      setProfileNotice('Exporter profile saved for this sender.');
+      setProfileNotice(
+        silent
+          ? 'Exporter profile updated for next time.'
+          : 'Exporter profile saved for this sender.'
+      );
     } catch (error) {
       console.error('Unable to save exporter profile:', error);
       setProfileNotice(
@@ -348,6 +531,17 @@ const InternationalInvoiceForm = ({ invoiceId = null }) => {
 
     if (savingRef.current) return;
 
+    if (!String(invoiceData.invoiceNo || '').trim()) {
+      setMessage({
+        type: 'error',
+        text:
+          numberMode === 'auto' && !isEditing
+            ? 'The automatic invoice number is not ready yet. Wait a moment, or switch to manual and type one.'
+            : 'Enter an invoice number.',
+      });
+      return;
+    }
+
     if (!formRef.current?.reportValidity()) return;
 
     savingRef.current = true;
@@ -374,6 +568,8 @@ const InternationalInvoiceForm = ({ invoiceId = null }) => {
           );
         }
 
+        if (rememberProfile) await saveExporterProfile({ silent: true });
+
         setMessage({
           type: 'success',
           text: isEditing
@@ -396,6 +592,7 @@ const InternationalInvoiceForm = ({ invoiceId = null }) => {
         }
 
         setSavedInvoiceId(savedInvoice.id);
+        if (rememberProfile) await saveExporterProfile({ silent: true });
 
         setMessage({
           type: 'success',
@@ -405,6 +602,17 @@ const InternationalInvoiceForm = ({ invoiceId = null }) => {
       }
     } catch (error) {
       console.error('Error saving invoice:', error);
+
+      const taken =
+        error instanceof Error && /already used/i.test(error.message);
+      if (taken && numberMode === 'auto' && !isEditing) {
+        setNumberRefresh((n) => n + 1);
+        setMessage({
+          type: 'error',
+          text: 'That number was just taken by another invoice. A new number is filled in. Press Save again.',
+        });
+        return;
+      }
 
       setMessage({
         type: 'error',
@@ -431,6 +639,7 @@ const InternationalInvoiceForm = ({ invoiceId = null }) => {
     }
 
     resetForm();
+    setNumberRefresh((n) => n + 1);
     setSavedInvoiceId(null);
     setMessage(null);
     setShowPreview(false);
@@ -576,30 +785,118 @@ const InternationalInvoiceForm = ({ invoiceId = null }) => {
                 description="Basic references, invoice date, and currency."
               >
                 <div className={s.gridThree}>
-                  {rootField('invoiceNo', 'Invoice number', {
-                    required: true,
-                    placeholder: 'e.g. 61056923/25-26',
-                  })}
+                  <div className={s.field}>
+                    <label htmlFor="invoice-invoiceNo">
+                      Invoice number<span className={s.required}> *</span>
+                    </label>
+
+                    {!isEditing && !savedInvoiceId && (
+                      <div className={s.segmentedControl}>
+                        {[
+                          ['auto', 'Auto'],
+                          ['manual', 'Manual'],
+                        ].map(([value, label]) => (
+                          <label
+                            key={value}
+                            className={
+                              numberMode === value ? s.segmentSelected : ''
+                            }
+                          >
+                            <input
+                              type="radio"
+                              name="invoiceNumberMode"
+                              value={value}
+                              checked={numberMode === value}
+                              onChange={() => chooseNumberMode(value)}
+                            />
+                            {label}
+                          </label>
+                        ))}
+                      </div>
+                    )}
+
+                    <input
+                      id="invoice-invoiceNo"
+                      type="text"
+                      value={invoiceData.invoiceNo ?? ''}
+                      readOnly={
+                        numberMode === 'auto' && !isEditing && !savedInvoiceId
+                      }
+                      onChange={(event) => {
+                        setNumberNotice('');
+                        updateInvoiceData({ invoiceNo: event.target.value });
+                      }}
+                      onBlur={checkNumber}
+                      placeholder="e.g. 61056923/25-26"
+                      aria-describedby="invoice-number-hint"
+                    />
+
+                    <span id="invoice-number-hint" className={s.fieldHint} role="status">
+                      {numberNotice ||
+                        (numberMode === 'auto' && !isEditing && !savedInvoiceId
+                          ? 'Next number in your series. Switch to Manual to type your own.'
+                          : 'Must be different from every other invoice number.')}
+                    </span>
+                  </div>
 
                   {rootField('invoiceDate', 'Invoice date', {
                     type: 'date',
                     required: true,
                   })}
 
+                  <div className={s.field}>
+                    <label htmlFor="invoice-carrier">
+                      Courier<span className={s.required}> *</span>
+                    </label>
+                    <select
+                      id="invoice-carrier"
+                      value={invoiceData.carrier || ''}
+                      required
+                      onChange={(event) =>
+                        updateInvoiceData({ carrier: event.target.value })
+                      }
+                    >
+                      <option value="">Select courier…</option>
+                      {CARRIER_LIST.map((carrier) => (
+                        <option key={carrier.id} value={carrier.id}>
+                          {carrier.label}
+                        </option>
+                      ))}
+                    </select>
+                    <span className={s.fieldHint}>
+                      Letters and declarations are addressed to this courier.
+                    </span>
+                  </div>
+
+                  {invoiceData.carrier === 'other' &&
+                    rootField('carrierName', 'Courier company name', {
+                      required: true,
+                      placeholder: 'As it should appear on letters',
+                    })}
+
                   <InputField
                     id="invoice-currency"
                     label="Currency code"
                     value={invoiceData.currencyCode}
-                    onChange={(value) =>
+                    onChange={(value) => {
+                      const code = value.toUpperCase();
                       updateInvoiceData({
-                        currencyCode: value.toUpperCase(),
-                        currencyName: '',
-                      })
-                    }
+                        currencyCode: code,
+                        currencyName: currencyName(code),
+                      });
+                    }}
                     maxLength={3}
                     placeholder="USD"
-                    hint="Three-letter code, such as USD or EUR."
+                    list="invoice-currency-list"
+                    hint="Suggested from the destination country; used for amount in words."
                   />
+                  <datalist id="invoice-currency-list">
+                    {Object.keys(CURRENCIES).map((code) => (
+                      <option key={code} value={code}>
+                        {CURRENCIES[code].name}
+                      </option>
+                    ))}
+                  </datalist>
 
                   {rootField(
                     'buyersOrderNo',
@@ -611,6 +908,24 @@ const InternationalInvoiceForm = ({ invoiceId = null }) => {
 
                   {rootField('otherRef', 'Other reference', {
                     placeholder: 'Optional reference',
+                  })}
+
+                  {rootField(
+                    'buyerIfOther',
+                    'Buyer (if other than consignee)',
+                    {
+                      multiline: true,
+                      rows: 2,
+                      placeholder: 'Leave blank if same as consignee',
+                    }
+                  )}
+
+                  {rootField('declaration', 'Invoice declaration', {
+                    wide: true,
+                    multiline: true,
+                    rows: 3,
+                    placeholder: 'Printed in the DECLARATION box of the invoice',
+                    hint: 'Saved with the exporter profile and reused on the next invoice.',
                   })}
                 </div>
               </FormSection>
@@ -651,6 +966,7 @@ const InternationalInvoiceForm = ({ invoiceId = null }) => {
                   {senderField('building', 'Building name')}
                   {senderField('area', 'Area / locality')}
                   {senderField('city', 'City')}
+                  {senderField('pin', 'PIN code', { maxLength: 10 })}
 
                   {senderField('phone', 'Phone number', {
                     type: 'tel',
@@ -721,11 +1037,14 @@ const InternationalInvoiceForm = ({ invoiceId = null }) => {
                 <div>
                   <h3>Reusable exporter details</h3>
                   <p className={s.fieldHint}>
-                    These values can prefill the packing list, DHL SLI, and
-                    related supporting documents for the selected sender.
+                    Enter these once. They prefill the invoice, packing list,
+                    SLI and every other supporting document, and are saved
+                    for this sender so the next invoice starts filled in.
                   </p>
                   <div className={s.gridTwo}>
-                    {INTERNATIONAL_EXPORTER_PROFILE_FIELDS.map(
+                    {INTERNATIONAL_EXPORTER_PROFILE_FIELDS.filter(
+                      ([field]) => !PROFILE_FIELDS_WITH_OWN_INPUT.includes(field)
+                    ).map(
                       ([field, label]) =>
                         field === 'gstin'
                           ? senderField(field, label, {
@@ -744,10 +1063,19 @@ const InternationalInvoiceForm = ({ invoiceId = null }) => {
                             })
                     )}
                   </div>
+                  <label className={s.fieldHint} style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', margin: '0.75rem 0' }}>
+                    <input
+                      type="checkbox"
+                      checked={rememberProfile}
+                      onChange={(event) => setRememberProfile(event.target.checked)}
+                      disabled={!invoiceData.senderId}
+                    />
+                    Remember these details for this sender every time I save an invoice
+                  </label>
                   <button
                     type="button"
                     className={`${s.button} ${s.primaryButton}`}
-                    onClick={saveExporterProfile}
+                    onClick={() => saveExporterProfile()}
                     disabled={profileSaving || !invoiceData.senderId}
                   >
                     {profileSaving ? 'Saving exporter profile…' : 'Save exporter profile'}
@@ -803,6 +1131,10 @@ const InternationalInvoiceForm = ({ invoiceId = null }) => {
                     required: true,
                   })}
 
+                  {receiverField('pin', 'ZIP / postal code', {
+                    maxLength: 12,
+                  })}
+
                   {receiverField('country', 'Country', {
                     required: true,
                   })}
@@ -810,6 +1142,11 @@ const InternationalInvoiceForm = ({ invoiceId = null }) => {
                   {receiverField('phone', 'Phone number', {
                     type: 'tel',
                     placeholder: 'Include country code',
+                  })}
+
+                  {receiverField('email', 'Email', {
+                    type: 'email',
+                    placeholder: 'Optional',
                   })}
                 </div>
               </FormSection>
@@ -823,7 +1160,7 @@ const InternationalInvoiceForm = ({ invoiceId = null }) => {
                 description="Route, airway bill references, and package weights."
               >
                 <div className={s.gridTwo}>
-                  {rootField('origin', 'Origin / port of loading')}
+                  {rootField('origin', 'Origin (city / airport)')}
                   {rootField('destination', 'Destination')}
                   {rootField('portOfDischarge', 'Port of discharge')}
                   {rootField('finalDestination', 'Final destination')}
@@ -923,6 +1260,13 @@ const InternationalInvoiceForm = ({ invoiceId = null }) => {
                 </div>
 
                 <div>
+                  <dt>Courier</dt>
+                  <dd>
+                    {CARRIER_LIST.find((c) => c.id === invoiceData.carrier)?.label || 'Not selected'}
+                  </dd>
+                </div>
+
+                <div>
                   <dt>Shipment mode</dt>
                   <dd>{mode?.label || 'Standard'}</dd>
                 </div>
@@ -933,10 +1277,7 @@ const InternationalInvoiceForm = ({ invoiceId = null }) => {
 
                 <strong>
                   <small>{currency}</small>{' '}
-                  {total.toLocaleString('en-IN', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
+                  {formatMoney(total, invoiceData.currencyCode)}
                 </strong>
 
                 {amountInWords && <p>{amountInWords}</p>}

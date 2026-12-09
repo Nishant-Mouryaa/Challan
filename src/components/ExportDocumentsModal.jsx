@@ -11,6 +11,8 @@ import {
 } from '../utils/exportDocuments';
 
 import { EXTRA_DOCS } from './extraDocs';
+import { getMode } from '../data/invoiceModes';
+import { recommendedDocIds } from '../data/carriers';
 
 /* =========================================================
    PRINT CONFIGURATION
@@ -914,10 +916,13 @@ const ExportDocumentsModal = ({
   const [search, setSearch] = useState('');
   const [showEditor, setShowEditor] = useState(false);
 
-  const [selectedIds, setSelectedIds] = useState([
-    'cert',
-    'letter',
-  ]);
+  // documents this invoice needs, from its mode and courier
+  const recommendedIds = recommendedDocIds(
+    invoiceData,
+    getMode(invoiceData.mode).docs
+  );
+
+  const [selectedIds, setSelectedIds] = useState(recommendedIds);
 
   const [values, setValues] = useState(() =>
     getInitialValues(invoiceData)
@@ -1216,20 +1221,36 @@ const ExportDocumentsModal = ({
     setNotice(null);
 
     try {
+      // Save only the fields the user edited. Everything else keeps
+      // following the invoice, so later invoice changes still flow into
+      // the documents instead of being frozen at the first Apply.
+      const changedFields = (docId) => {
+        const doc = DOCUMENTS.find((item) => item.id === docId);
+        const defaults = doc ? doc.build(invoiceData) : {};
+        const current = values[docId] || {};
+
+        return Object.fromEntries(
+          Object.entries(current).filter(
+            ([key, value]) =>
+              JSON.stringify(value) !== JSON.stringify(defaults[key])
+          )
+        );
+      };
+
       // Preserve saved extra-document data not currently registered.
       const extraDocuments = {
         ...(savedDocuments.extraDocuments || {}),
       };
 
       EXTRA_DOCS.forEach((doc) => {
-        extraDocuments[doc.id] = values[doc.id];
+        extraDocuments[doc.id] = changedFields(doc.id);
       });
       extraDocuments.fedex_authorization =
-        values.fedex_authorization;
+        changedFields('fedex_authorization');
 
       const saveResult = await onSave({
-        certificate: values.cert,
-        authorizationLetter: values.letter,
+        certificate: changedFields('cert'),
+        authorizationLetter: changedFields('letter'),
         extraDocuments,
         letterhead,
       });
@@ -1373,6 +1394,15 @@ const ExportDocumentsModal = ({
 
                   Select visible
                 </label>
+
+                <button
+                  type="button"
+                  className={ui.textButton}
+                  disabled={isBusy}
+                  onClick={() => setSelectedIds(recommendedIds)}
+                >
+                  Recommended
+                </button>
 
                 <button
                   type="button"

@@ -116,6 +116,20 @@ const money = (n, code) => {
   const v = Number(n) || 0;
   return `${Number.isInteger(v) ? v : v.toFixed(2)}${SYMBOL[code] || ` ${code || ''}`}`;
 };
+/** What the goods are, in customs wording, from the invoice mode. */
+export const natureOfShipment = (inv) => {
+  const purpose = (inv.modeDetails || {}).purpose;
+  switch (inv.mode) {
+    case 'commercial': return 'SALE';
+    case 'medicine': return 'PERSONAL USE MEDICINES';
+    case 'electronics': return 'ELECTRONIC GOODS';
+    default:
+      return (
+        { gift: 'GIFT', sample: 'SAMPLE', personal: 'PERSONAL EFFECTS', return: 'RETURN / REPAIR' }[purpose] ||
+        'NO COMMERCIAL VALUE'
+      );
+  }
+};
 const zipOf = (s) => ((s || '').match(/\b\d{4,6}\b/) || [''])[0];
 const num2 = (v) => (v === '' || v == null || isNaN(Number(v)) ? v || '' : Number(v).toFixed(2));
 
@@ -144,11 +158,11 @@ export const buildPackingListDefaults = (inv) => {
     exporterTel: inv.exporterMobile || c.phone || '',
     exporterEmail: inv.exporterEmail || '',
     consigneeBlock: join([e.name || false, e.company || false, e.address || false, e.city || false, e.country || false]),
-    consigneeZip: zipOf(e.city),
+    consigneeZip: e.pin || zipOf(e.city),
     consigneeCountry: e.country || '',
     consigneeContact: e.name || '',
     consigneeTel: e.phone || '',
-    consigneeEmail: '',
+    consigneeEmail: e.email || '',
     originCountry: 'INDIA',
     destCountry: e.country || inv.destination || '',
     preCarriage: '',
@@ -206,12 +220,12 @@ export const buildSliDefaults = (inv) => {
     branch: inv.iecBankCode || '',
     pan: inv.pan || '',
     gstin: c.gstin ? `GSTIN:${c.gstin}` : '',
-    igstA: 'N/A (SAMPLE)',
-    igstB: 'YES',
+    igstA: inv.mode === 'commercial' ? '' : `N/A (${natureOfShipment(inv)})`,
+    igstB: inv.mode === 'commercial' ? '' : 'YES',
     igstC: 'TAXABLE AMOUNT -\nIGST RATE -\nIGST AMOUNT -\nCess -',
     adCode: inv.adCode || '',
     incoterms: '',
-    nature: 'SAMPLE',
+    nature: natureOfShipment(inv),
     fob: `${Number(inv.totalAmount) || 0} ${cur}`,
     freight: '-', insurance: '-', commission: '-', discount: '-', packing: '-',
     pkgs: inv.totalPackages || '',
@@ -233,7 +247,7 @@ export const buildSliDefaults = (inv) => {
 export const buildAnnexureDefaults = (inv) => ({
   shippingBill: '',
   invoiceRef: `${inv.invoiceNo || ''} : ${fmtDate(inv.invoiceDate, '-')}`,
-  nature: 'Sale',
+  nature: inv.mode === 'commercial' || !inv.mode ? 'Sale' : natureOfShipment(inv),
   valuationRule: '',
   related: 'No',
   influenced: 'No',

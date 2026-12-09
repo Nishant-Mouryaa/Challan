@@ -14,6 +14,7 @@ const documentConfig = {
   },
   international_invoice: {
     label: 'Invoice',
+    uniqueNumber: true,
     number: (data) => data.invoiceNo,
     date: (data) => data.invoiceDate,
     party: (data) => data.consigneeDetails?.name,
@@ -62,6 +63,28 @@ function toRow(kind, data, workspaceId) {
     party_name: String(config.party(data)),
     payload: toPayload(data),
   };
+}
+
+/** True when another document of this kind already uses the number. */
+async function numberIsTaken(supabase, workspaceId, kind, number, excludeId = null) {
+  let query = supabase
+    .from(TABLE)
+    .select('id')
+    .eq('workspace_id', workspaceId)
+    .eq('kind', kind)
+    .eq('document_number', number)
+    .limit(1);
+  if (excludeId) query = query.neq('id', excludeId);
+  const { data, error } = await query;
+  if (error) throw error;
+  return data.length > 0;
+}
+
+function duplicateNumber(res, config, number) {
+  return res.status(409).json({
+    error: `${config.label} number ${number} is already used. Pick another number.`,
+    code: 'DUPLICATE_NUMBER',
+  });
 }
 
 function reportError(res, action, error) {
@@ -123,6 +146,13 @@ export async function handleDocumentCollection(req, res, kind) {
     }
 
     const row = toRow(kind, body, access.workspace.id);
+    if (
+      config.uniqueNumber &&
+      (await numberIsTaken(supabase, row.workspace_id, kind, row.document_number))
+    ) {
+      return duplicateNumber(res, config, row.document_number);
+    }
+
     const { data, error } = await supabase.rpc('create_workspace_document', {
       target_workspace_id: row.workspace_id,
       target_kind: row.kind,
@@ -190,10 +220,20 @@ export async function handleDocumentItem(req, res, kind) {
         return res.status(400).json({ error: 'Missing required fields' });
       }
 
+      const nextRow = toRow(kind, updatedDocument, access.workspace.id);
+      // only when the number was changed, so old duplicates stay editable
+      if (
+        config.uniqueNumber &&
+        nextRow.document_number !== current.document_number &&
+        (await numberIsTaken(supabase, access.workspace.id, kind, nextRow.document_number, id))
+      ) {
+        return duplicateNumber(res, config, nextRow.document_number);
+      }
+
       const { data, error } = await supabase
         .from(TABLE)
         .update({
-          ...toRow(kind, updatedDocument, access.workspace.id),
+          ...nextRow,
           updated_at: new Date().toISOString(),
         })
         .eq('workspace_id', access.workspace.id)

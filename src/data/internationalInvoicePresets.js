@@ -11,6 +11,8 @@ export const EMPTY_ITEM = {
 
 export const buildInitialInvoice = () => ({
   invoiceNo: '',
+  carrier: '',
+  carrierName: '',
   invoiceDate: new Date().toISOString().split('T')[0],
   buyersOrderNo: '',
   otherRef: '',
@@ -43,8 +45,10 @@ export const buildInitialInvoice = () => ({
     company: '',
     address: '',
     city: '',
+    pin: '',
     country: '',
     phone: '',
+    email: '',
   },
   origin: '',
   destination: '',
