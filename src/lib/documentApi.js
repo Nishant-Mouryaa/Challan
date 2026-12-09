@@ -1,5 +1,6 @@
 import { getSupabaseAdmin } from './supabaseAdmin';
 import { requireWorkspace } from './apiAuth';
+import { getInternationalInvoiceValidationError } from './internationalInvoiceValidation';
 
 const TABLE = 'documents';
 
@@ -18,8 +19,7 @@ const documentConfig = {
     number: (data) => data.invoiceNo,
     date: (data) => data.invoiceDate,
     party: (data) => data.consigneeDetails?.name,
-    isValid: (data) =>
-      Boolean(data.invoiceNo && data.consigneeDetails?.name && data.items?.length),
+    validationError: getInternationalInvoiceValidationError,
   },
   weight_sheet: {
     label: 'Weight sheet',
@@ -115,6 +115,86 @@ function methodNotAllowed(res, methods) {
   return res.status(405).json({ error: 'Method not allowed' });
 }
 
+function getQueryValue(query, key) {
+  const value = query[key];
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function parsePageNumber(value, fallback, maximum) {
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 1) return fallback;
+  return Math.min(parsed, maximum);
+}
+
+function escapeSearchTerm(value) {
+  return String(value || '')
+    .slice(0, 100)
+    .replace(/[,"\\%_()*]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+async function getPaginatedInvoices(req, res, supabase, workspaceId) {
+  const rawPage = getQueryValue(req.query, 'page');
+  const rawPageSize = getQueryValue(req.query, 'pageSize');
+  if (
+    (rawPage !== undefined &&
+      (!/^\d+$/.test(String(rawPage)) || Number(rawPage) < 1)) ||
+    (rawPageSize !== undefined &&
+      (!/^\d+$/.test(String(rawPageSize)) || Number(rawPageSize) < 1))
+  ) {
+    return res.status(400).json({ error: 'Page and page size must be positive integers.' });
+  }
+  const page = parsePageNumber(rawPage, 1, 1000000);
+  const pageSize = parsePageNumber(rawPageSize, 10, 100);
+  const search = escapeSearchTerm(getQueryValue(req.query, 'search'));
+  const country = String(getQueryValue(req.query, 'country') || '').trim().slice(0, 100);
+  const sort = String(getQueryValue(req.query, 'sort') || 'newest');
+
+  let query = supabase
+    .from(TABLE)
+    .select(recordColumns, { count: 'exact' })
+    .eq('workspace_id', workspaceId)
+    .eq('kind', 'international_invoice');
+
+  if (search) {
+    const pattern = `%${search}%`;
+    query = query.or([
+      `document_number.ilike.${pattern}`,
+      `party_name.ilike.${pattern}`,
+      `payload->consigneeDetails->>company.ilike.${pattern}`,
+      `payload->consigneeDetails->>country.ilike.${pattern}`,
+    ].join(','));
+  }
+  if (country) {
+    query = query.filter('payload->consigneeDetails->>country', 'eq', country);
+  }
+
+  const sortColumns = {
+    oldest: { column: 'document_date', ascending: true },
+    number: { column: 'document_number', ascending: true },
+    recipient: { column: 'party_name', ascending: true },
+    newest: { column: 'document_date', ascending: false },
+  };
+  const order = sortColumns[sort] || sortColumns.newest;
+  const start = (page - 1) * pageSize;
+  const { data, error, count } = await query
+    .order(order.column, { ascending: order.ascending })
+    .order('created_at', { ascending: false })
+    .range(start, start + pageSize - 1);
+
+  if (error) throw error;
+
+  const total = count || 0;
+  return res.status(200).json({
+    invoices: data.map(toDocument),
+    total,
+    page,
+    pageSize,
+    pageCount: Math.max(1, Math.ceil(total / pageSize)),
+  });
+}
+
 export async function handleDocumentCollection(req, res, kind) {
   const config = documentConfig[kind];
 
@@ -129,6 +209,17 @@ export async function handleDocumentCollection(req, res, kind) {
     const supabase = getSupabaseAdmin();
 
     if (req.method === 'GET') {
+      const hasPaginationParams = [
+        'page',
+        'pageSize',
+        'search',
+        'country',
+        'sort',
+      ].some((key) => getQueryValue(req.query, key) !== undefined);
+      if (kind === 'international_invoice' && hasPaginationParams) {
+        return await getPaginatedInvoices(req, res, supabase, access.workspace.id);
+      }
+
       const { data, error } = await supabase
         .from(TABLE)
         .select(recordColumns)
@@ -141,8 +232,16 @@ export async function handleDocumentCollection(req, res, kind) {
     }
 
     const body = req.body;
-    if (!body || typeof body !== 'object' || !config.isValid(body)) {
-      return res.status(400).json({ error: 'Missing required fields' });
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return res.status(400).json({ error: 'Invoice data is required.' });
+    }
+    const validationError = config.validationError
+      ? config.validationError(body)
+      : config.isValid(body)
+        ? ''
+        : 'Missing required fields';
+    if (validationError) {
+      return res.status(400).json({ error: validationError });
     }
 
     const row = toRow(kind, body, access.workspace.id);
@@ -216,8 +315,13 @@ export async function handleDocumentItem(req, res, kind) {
       }
 
       const updatedDocument = { ...current.payload, ...body };
-      if (!config.isValid(updatedDocument)) {
-        return res.status(400).json({ error: 'Missing required fields' });
+      const validationError = config.validationError
+        ? config.validationError(updatedDocument)
+        : config.isValid(updatedDocument)
+          ? ''
+          : 'Missing required fields';
+      if (validationError) {
+        return res.status(400).json({ error: validationError });
       }
 
       const nextRow = toRow(kind, updatedDocument, access.workspace.id);

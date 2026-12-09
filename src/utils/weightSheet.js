@@ -31,12 +31,13 @@ export function formatPlain(value) {
   return parsed === null ? '' : String(parsed);
 }
 
-export function volumetricWeight(l, w, h) {
+export function volumetricWeight(l, w, h, divisor = VOLUMETRIC_DIVISOR) {
   const length = toNumber(l);
   const width = toNumber(w);
   const height = toNumber(h);
   if (length === null || width === null || height === null) return null;
-  return round2((length * width * height) / VOLUMETRIC_DIVISOR);
+  const div = toNumber(divisor) || VOLUMETRIC_DIVISOR;
+  return round2((length * width * height) / div);
 }
 
 export function computeRow(row, minChargeable) {

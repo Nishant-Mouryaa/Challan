@@ -59,10 +59,20 @@ export default function Home() {
   useEffect(() => {
     let active = true;
 
-    Promise.all(['/api/challans', '/api/international-invoices', '/api/clients'].map(async (url) => {
+    Promise.all([
+      '/api/challans',
+      '/api/international-invoices?page=1&pageSize=1',
+      '/api/clients',
+    ].map(async (url, index) => {
       const response = await authenticatedFetch(url);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Unable to load dashboard totals');
+      if (index === 1) {
+        if (!Number.isFinite(data.total)) {
+          throw new Error('The server returned an unexpected invoice count.');
+        }
+        return data.total;
+      }
       return data.length;
     }))
       .then(([challans, invoices, clients]) => {

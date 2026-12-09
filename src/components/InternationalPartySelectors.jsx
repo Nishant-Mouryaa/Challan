@@ -91,50 +91,17 @@ const InternationalPartySelectors = ({
       setPreviousConsigneesError('');
 
       try {
-        const response = await authenticatedFetch('/api/international-invoices');
+        const response = await authenticatedFetch(
+          '/api/international-invoices/consignees'
+        );
         if (!response.ok) {
           throw new Error('Failed to load previous invoice recipients');
         }
 
-        const invoices = await response.json();
-        if (!Array.isArray(invoices)) {
+        const recipients = await response.json();
+        if (!Array.isArray(recipients)) {
           throw new Error('Unexpected response while loading previous recipients');
         }
-
-        const seen = new Set();
-        const recipients = [];
-
-        invoices.forEach((invoice) => {
-          const consigneeDetails = invoice?.consigneeDetails;
-          if (!consigneeDetails || typeof consigneeDetails !== 'object') return;
-
-          const details = {
-            name: consigneeDetails.name || '',
-            company: consigneeDetails.company || '',
-            address: consigneeDetails.address || '',
-            city: consigneeDetails.city || '',
-            pin: consigneeDetails.pin || '',
-            country: consigneeDetails.country || '',
-            phone: consigneeDetails.phone || '',
-            email: consigneeDetails.email || '',
-          };
-          const normalizedDetails = Object.values(details)
-            .map((value) => String(value).trim().replace(/\s+/g, ' ').toLowerCase())
-            .join('\u001f');
-
-          if (
-            (!details.name && !details.company && !details.address) ||
-            seen.has(normalizedDetails)
-          ) {
-            return;
-          }
-
-          seen.add(normalizedDetails);
-          recipients.push({
-            id: String(invoice.id || normalizedDetails),
-            details,
-          });
-        });
 
         if (!cancelled) setPreviousConsignees(recipients);
       } catch (error) {

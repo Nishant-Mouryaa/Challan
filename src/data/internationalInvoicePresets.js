@@ -69,4 +69,7 @@ export const buildInitialInvoice = () => ({
   grossWeight: '',
   dimensionalWeight: '',
   totalPackages: '',
+  // boxes drive totalPackages / netWeight / grossWeight / dimensionalWeight (see utils/shipmentBoxes)
+  boxes: [],
+  volDivisor: 5000,
 });

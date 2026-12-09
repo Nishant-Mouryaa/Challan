@@ -5,6 +5,11 @@ import s from '../styles/invoice.module.css';   // new file below
 import { formatDate } from '../utils/formatters';
 import { amountToWords } from '../utils/amountInWords';
 import { CURRENCIES, currencyName, formatMoney } from '../data/currencies';
+import { boxNoteLines } from '../utils/shipmentBoxes';
+import {
+  downloadTextPdf,
+  UnsupportedPdfTextError,
+} from '../utils/textPdf';
 // all values in mm
 const LETTERHEAD_MARGINS = { top: 55, bottom: 30, left: 15, right: 15 }; // pre-printed paper
 const PLAIN_MARGINS      = { top: 14, bottom: 14, left: 15, right: 15 }; // blank paper / PDF
@@ -49,10 +54,18 @@ const InternationalInvoicePreview = ({ invoiceData, onClose }) => {
       ? invoiceData.shipmentNotes || ''
       : invoiceData.shipmentNotes || DEFAULT_SHIPMENT_NOTE;
 
-  const hasNote = (i) => i.returnOrder || i.actualWeight || i.volWeight;
+  const boxList = invoiceData.boxes || [];
+  const divisor = invoiceData.volDivisor || 5000;
+  // with a box list the weights come from the boxes, not from each line item
+  const hasNote = (i) =>
+    i.returnOrder || (!boxList.length && (i.actualWeight || i.volWeight));
+  // the box a group of items is packed in (a single box needs no item assignment)
+  const boxFor = (key) =>
+    boxList.find((b) => String(b.no) === String(key ?? '')) ||
+    (boxList.length === 1 ? boxList[0] : null);
 
   // group items by box, keep first-seen order, number continuously
-  const { units, multiBox } = useMemo(() => {
+  const { units, multiBox, singleBox } = useMemo(() => {
     const groups = [];
     items.forEach((item) => {
       const key = item.boxNo ?? '';
@@ -74,14 +87,19 @@ const InternationalInvoicePreview = ({ invoiceData, onClose }) => {
     groups.forEach((g) => {
       if (multi) list.push({ type: 'box', label: g.key ? `BOX ${g.key}` : 'OTHER ITEMS' });
       g.rows.forEach((item) => list.push({ type: 'item', item }));
-      if (multi && g.rows.some(hasNote)) list.push({ type: 'notes', rows: g.rows });
+      const box = boxFor(g.key);
+      if (multi && (g.rows.some(hasNote) || boxNoteLines(box, divisor).length)) {
+        list.push({ type: 'notes', rows: g.rows, box });
+      }
     });
-    return { units: list, multiBox: multi };
+    return { units: list, multiBox: multi, singleBox: multi ? null : boxFor(groups[0]?.key) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [invoiceData.items]);
+  }, [invoiceData.items, invoiceData.boxes, invoiceData.volDivisor]);
 
   // single-box notes live at the bottom of the table on the last page
   const finalNotesList = multiBox ? [] : items.filter(hasNote);
+  const finalBox = multiBox ? null : singleBox;
+  const hasFinalNotes = finalNotesList.length > 0 || boxNoteLines(finalBox, divisor).length > 0;
 
   // re-measure once fonts are ready (text widths change row heights)
   useEffect(() => {
@@ -145,20 +163,30 @@ const InternationalInvoicePreview = ({ invoiceData, onClose }) => {
 
   if (typeof document === 'undefined') return null;
 
-  const renderNotes = (list) =>
-    list.filter(hasNote).map((item, i) => (
-      <div key={i} className={s.noteBlock}>
-        {item.returnOrder && (
-          <div className={s.noteMain}>RETURN ORDER #{item.returnOrder}</div>
-        )}
-        {item.actualWeight && (
-          <div className={s.noteLine}>Actual Weight : {item.actualWeight}</div>
-        )}
-        {item.volWeight && (
-          <div className={s.noteLine}>Vol Weight : {item.volWeight}</div>
-        )}
-      </div>
-    ));
+  const renderNotes = (list, box = null) => (
+    <>
+      {list.filter(hasNote).map((item, i) => (
+        <div key={i} className={s.noteBlock}>
+          {item.returnOrder && (
+            <div className={s.noteMain}>RETURN ORDER #{item.returnOrder}</div>
+          )}
+          {!boxList.length && item.actualWeight && (
+            <div className={s.noteLine}>Actual Weight : {item.actualWeight}</div>
+          )}
+          {!boxList.length && item.volWeight && (
+            <div className={s.noteLine}>Vol Weight : {item.volWeight}</div>
+          )}
+        </div>
+      ))}
+      {boxNoteLines(box, divisor).length > 0 && (
+        <div className={s.noteBlock}>
+          {boxNoteLines(box, divisor).map((line) => (
+            <div key={line} className={s.noteLine}>{line}</div>
+          ))}
+        </div>
+      )}
+    </>
+  );
 
   const emptyCells = (descContent = null, descClass = '') => (
     <>
@@ -183,7 +211,7 @@ const InternationalInvoicePreview = ({ invoiceData, onClose }) => {
     if (u.type === 'notes') {
       return (
         <div key={key} {...dm} className={`${s.gridRow} ${s.boxNotesRow}`}>
-          {emptyCells(renderNotes(u.rows))}
+          {emptyCells(renderNotes(u.rows, u.box))}
         </div>
       );
     }
@@ -386,27 +414,22 @@ const InternationalInvoicePreview = ({ invoiceData, onClose }) => {
 
   const handleDownloadPDF = async () => {
     try {
-      const html2canvas = (await import('html2canvas')).default;
-      const { jsPDF } = await import('jspdf');
-
-      const sheets = printRef.current.querySelectorAll('[data-sheet]');
-      const pdf = new jsPDF('p', 'mm', 'a4');
-
-      for (let idx = 0; idx < sheets.length; idx++) {
-        const canvas = await html2canvas(sheets[idx], {
-          scale: 3,
-          backgroundColor: '#ffffff',
-          logging: false,
-          scrollX: 0,
-          scrollY: -window.scrollY,
-        });
-        if (idx > 0) pdf.addPage('a4', 'p');
-        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, 210, 297);
-      }
-      pdf.save(`Invoice-${(invoiceData.invoiceNo || 'draft').replace(/[\\/]/g, '-')}.pdf`);
+      const sheets = Array.from(
+        printRef.current.querySelectorAll('[data-sheet]')
+      );
+      const safeInvoiceNumber = String(invoiceData.invoiceNo || 'draft')
+        .replace(/[\\/:*?"<>|]/g, '-');
+      await downloadTextPdf(
+        sheets.map((element) => ({ element })),
+        `Invoice-${safeInvoiceNumber}.pdf`
+      );
     } catch (error) {
       console.error('Error generating PDF:', error);
-      alert('Error generating PDF. Please try again.');
+      alert(
+        error instanceof UnsupportedPdfTextError
+          ? error.message
+          : 'Error generating PDF. Please try again.'
+      );
     }
   };
 
@@ -432,9 +455,9 @@ const InternationalInvoicePreview = ({ invoiceData, onClose }) => {
           <div data-m="contBar">{continuedBar(1, 2)}</div>
           <div data-m="foot">{footAndDecl}</div>
           <div data-m="finalNotes">
-            {finalNotesList.length > 0 && (
+            {hasFinalNotes && (
               <div className={`${s.gridRow} ${s.fillerRow}`} style={{ flex: 'none' }}>
-                {emptyCells(renderNotes(finalNotesList), s.notesCell)}
+                {emptyCells(renderNotes(finalNotesList, finalBox), s.notesCell)}
               </div>
             )}
           </div>
@@ -468,7 +491,7 @@ const InternationalInvoicePreview = ({ invoiceData, onClose }) => {
                     {/* filler row keeps column lines running down */}
                     <div className={`${s.gridRow} ${s.fillerRow}`}>
                       {emptyCells(
-                        pg.last && finalNotesList.length > 0 ? renderNotes(finalNotesList) : null,
+                        pg.last && hasFinalNotes ? renderNotes(finalNotesList, finalBox) : null,
                         s.notesCell
                       )}
                     </div>
@@ -483,7 +506,13 @@ const InternationalInvoicePreview = ({ invoiceData, onClose }) => {
 
         <div className={m.buttonContainer}>
           <button onClick={handlePrint} className={m.printBtn}>🖨️ Print Invoice</button>
-          <button onClick={handleDownloadPDF} className={m.downloadBtn}>📥 Download PDF</button>
+          <button
+            onClick={handleDownloadPDF}
+            className={m.downloadBtn}
+            title="Searchable text PDF. Use Print Invoice to preserve the visual layout."
+          >
+            📥 Download PDF
+          </button>
           <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.95rem' }}>
             <input
               type="checkbox"

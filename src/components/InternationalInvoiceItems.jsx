@@ -16,6 +16,7 @@ const formatAmount = (quantity, rate, currencyCode) =>
 
 const InternationalInvoiceItems = ({
   items = [],
+  boxes = [],
   onItemChange,
   onAddItem,
   onRemoveItem,
@@ -25,6 +26,7 @@ const InternationalInvoiceItems = ({
 }) => {
   const mode = getMode(modeId);
   const itemFields = mode?.itemFields || [];
+  const hasBoxes = boxes.length > 0;
 
   return (
     <div className={s.items}>
@@ -218,16 +220,34 @@ const InternationalInvoiceItems = ({
                       Box number
                     </label>
 
-                    <input
-                      id={`${prefix}-box`}
-                      type="text"
-                      value={item.boxNo || ''}
-                      onChange={(event) =>
-                        change('boxNo', event.target.value)
-                      }
-                      placeholder="e.g. 1"
-                      disabled={disabled}
-                    />
+                    {hasBoxes ? (
+                      <select
+                        id={`${prefix}-box`}
+                        value={item.boxNo || ''}
+                        onChange={(event) =>
+                          change('boxNo', event.target.value)
+                        }
+                        disabled={disabled}
+                      >
+                        <option value="">Not assigned</option>
+                        {boxes.map((box) => (
+                          <option key={box.no} value={box.no}>
+                            Box {box.no}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        id={`${prefix}-box`}
+                        type="text"
+                        value={item.boxNo || ''}
+                        onChange={(event) =>
+                          change('boxNo', event.target.value)
+                        }
+                        placeholder="e.g. 1"
+                        disabled={disabled}
+                      />
+                    )}
                   </div>
                 </div>
 
@@ -269,7 +289,9 @@ const InternationalInvoiceItems = ({
 
                 <details className={s.itemDetails}>
                   <summary>
-                    Weight information & return reference
+                    {hasBoxes
+                      ? 'Return reference'
+                      : 'Weight information & return reference'}
                   </summary>
 
                   <div className={s.gridThree}>
@@ -290,6 +312,8 @@ const InternationalInvoiceItems = ({
                       />
                     </div>
 
+                    {!hasBoxes && (
+                      <>
                     <div className={s.field}>
                       <label htmlFor={`${prefix}-weight`}>
                         Actual weight (KG)
@@ -323,6 +347,8 @@ const InternationalInvoiceItems = ({
                         disabled={disabled}
                       />
                     </div>
+                      </>
+                    )}
                   </div>
                 </details>
               </div>

@@ -174,7 +174,13 @@ export const buildPackingListDefaults = (inv) => {
     termsDelivery: 'FOC',
     paymentTerms: 'FOC',
     marks: inv.totalPackages ? `${inv.totalPackages} BOX` : '',
-    goodsDesc: items.map((i) => i.description).join('\n'),
+    goodsDesc: items
+      .map((i) => {
+        // with several boxes, say which box each line is packed in
+        const inBox = (inv.boxes || []).length > 1 && i.boxNo ? ` (BOX ${i.boxNo})` : '';
+        return `${i.description || ''}${inBox}`;
+      })
+      .join('\n'),
     goodsQty: items.map((i) => i.quantity).join('\n'),
     goodsRemarks: items.map((i) => money(i.amount, inv.currencyCode)).join('\n'),
     totalRemark: money(inv.totalAmount, inv.currencyCode),

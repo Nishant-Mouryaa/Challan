@@ -11,10 +11,12 @@ import ExportDocumentsModal from './ExportDocumentsModal';
 import InvoiceModeSelector from './InvoiceModeSelector';
 import ModeDetails from './ModeDetails';
 import InternationalPartySelectors from './InternationalPartySelectors';
+import ShipmentBoxes from './ShipmentBoxes';
 
 import { useInternationalInvoice } from '../hooks/useInternationalInvoice';
 import { getMode } from '../data/invoiceModes';
 import { authenticatedFetch } from '../lib/supabaseClient';
+import { getInternationalInvoiceValidationError } from '../lib/internationalInvoiceValidation';
 import {
   INTERNATIONAL_EXPORTER_PROFILE_FIELDS,
   PROFILE_FIELDS_WITH_OWN_INPUT,
@@ -153,6 +155,7 @@ const cloneFromInvoice = (source) => {
     grossWeight,
     dimensionalWeight,
     totalPackages,
+    boxes,
     supportingDocuments,
     ...rest
   } = source;
@@ -165,6 +168,7 @@ const cloneFromInvoice = (source) => {
       returnOrder: '',
       actualWeight: '',
       volWeight: '',
+      boxNo: '',
     })),
   };
 };
@@ -180,6 +184,10 @@ const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
     addItem,
     removeItem,
     updateItem,
+    addBox,
+    updateBox,
+    removeBox,
+    setVolDivisor,
     applyMode,
     updateModeDetails,
     saveInvoice,
@@ -389,6 +397,8 @@ const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
   const consignee = invoiceData.consigneeDetails || {};
 
   const items = invoiceData.items || [];
+  const boxes = invoiceData.boxes || [];
+  const hasBoxList = boxes.length > 0;
 
   const calculatedTotal = Number(getTotalAmount());
   const total = Number.isFinite(calculatedTotal)
@@ -403,9 +413,9 @@ const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
 
   const idType = consignor.idType || 'gstin';
 
-  const canPreview = Boolean(
-    invoiceData.invoiceNo && consignee.name
-  );
+  const previewValidationError =
+    getInternationalInvoiceValidationError(invoiceData);
+  const canPreview = !previewValidationError;
 
   const updateRoot = (key) => (value) =>
     updateInvoiceData({ [key]: value });
@@ -543,6 +553,13 @@ const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
     }
 
     if (!formRef.current?.reportValidity()) return;
+
+    const validationError =
+      getInternationalInvoiceValidationError(invoiceData);
+    if (validationError) {
+      setMessage({ type: 'error', text: validationError });
+      return;
+    }
 
     savingRef.current = true;
     setLoading(true);
@@ -1173,32 +1190,45 @@ const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
                 </div>
 
                 <div className={s.subsection}>
-                  <h3>Certificate and package information</h3>
+                  <h3>Boxes, weights and dimensions</h3>
 
                   <p>
-                    Optional details used when preparing supporting
-                    documents.
+                    Add each box once. Package count, net and gross weight and
+                    dimensional weight are calculated from it and used on the
+                    invoice, packing list, certificate and SLI.
                   </p>
+
+                  <ShipmentBoxes
+                    boxes={boxes}
+                    items={items}
+                    divisor={invoiceData.volDivisor || 5000}
+                    onAdd={addBox}
+                    onUpdate={updateBox}
+                    onRemove={removeBox}
+                    onDivisorChange={setVolDivisor}
+                    disabled={loading}
+                  />
 
                   <div className={s.gridThree}>
                     {rootField('awbNo', 'AWB number')}
                     {rootField('mawbNo', 'MAWB number')}
 
-                    {rootField(
-                      'totalPackages',
-                      'Total number of packages'
-                    )}
+                    {rootField('totalPackages', 'Total number of packages', {
+                      disabled: hasBoxList,
+                      hint: hasBoxList ? 'Calculated from the boxes above' : undefined,
+                    })}
 
-                    {rootField('netWeight', 'Net weight (KGS)')}
-                    {rootField('grossWeight', 'Gross weight (KGS)')}
+                    {rootField('netWeight', 'Net weight (KGS)', {
+                      disabled: hasBoxList,
+                    })}
+                    {rootField('grossWeight', 'Gross weight (KGS)', {
+                      disabled: hasBoxList,
+                    })}
 
-                    {rootField(
-                      'dimensionalWeight',
-                      'Dimensional weight',
-                      {
-                        placeholder: '53 × 58 × 96 = 60 KGS',
-                      }
-                    )}
+                    {rootField('dimensionalWeight', 'Dimensional weight', {
+                      placeholder: '53 × 58 × 96 = 60 KGS',
+                      disabled: hasBoxList,
+                    })}
                   </div>
                 </div>
               </FormSection>
@@ -1215,6 +1245,7 @@ const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
                   modeId={invoiceData.mode}
                   currencyCode={invoiceData.currencyCode}
                   items={items}
+                  boxes={boxes}
                   onItemChange={updateItem}
                   onAddItem={addItem}
                   onRemoveItem={removeItem}
@@ -1339,8 +1370,7 @@ const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
 
               {!canPreview && (
                 <p className={s.summaryHint}>
-                  Add an invoice number and recipient name to
-                  enable previews and documents.
+                  {previewValidationError}
                 </p>
               )}
 

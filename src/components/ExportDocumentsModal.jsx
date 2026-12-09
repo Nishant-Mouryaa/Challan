@@ -13,6 +13,10 @@ import {
 import { EXTRA_DOCS } from './extraDocs';
 import { getMode } from '../data/invoiceModes';
 import { recommendedDocIds } from '../data/carriers';
+import {
+  downloadTextPdf,
+  UnsupportedPdfTextError,
+} from '../utils/textPdf';
 
 /* =========================================================
    PRINT CONFIGURATION
@@ -643,194 +647,6 @@ const getInitialValues = (invoiceData) => {
    Longer documents continue onto additional pages.
    ========================================================= */
 
-const savePdf = async (elements, filename, onProgress) => {
-  const html2canvas = (await import('html2canvas')).default;
-  const { jsPDF } = await import('jspdf');
-
-  if (document.fonts?.ready) {
-    await document.fonts.ready;
-  }
-
-  const pdf = new jsPDF({
-    orientation: 'portrait',
-    unit: 'mm',
-    format: 'a4',
-    compress: true,
-  });
-
-  const pageWidth = 210;
-  const pageHeight = 297;
-
-  let addedPages = 0;
-
-  for (let index = 0; index < elements.length; index += 1) {
-    const element = elements[index];
-
-    if (!element) {
-      throw new Error('A document preview is unavailable.');
-    }
-
-    onProgress?.(index + 1, elements.length);
-
-    const captureId = `capture-${Date.now()}-${index}`;
-
-    const previousCaptureId =
-      element.getAttribute('data-pdf-capture');
-
-    element.setAttribute('data-pdf-capture', captureId);
-
-    let canvas;
-
-    try {
-      canvas = await html2canvas(element, {
-        scale: 2,
-        backgroundColor: '#ffffff',
-        logging: false,
-        useCORS: true,
-        scrollX: 0,
-        scrollY: 0,
-
-        onclone: (clonedDocument) => {
-          const clonedSheet = clonedDocument.querySelector(
-            `[data-pdf-capture="${captureId}"]`
-          );
-
-          if (!clonedSheet) {
-            throw new Error('Could not prepare document capture.');
-          }
-
-          // Remove the sheet from hidden or scrolling UI containers
-          // in the cloned document only.
-          clonedDocument.body.appendChild(clonedSheet);
-
-          const overrides = {
-            display: 'block',
-            position: 'relative',
-            inset: 'auto',
-            left: 'auto',
-            top: 'auto',
-
-            width: '210mm',
-            'min-width': '210mm',
-            'max-width': '210mm',
-
-            height: 'auto',
-            'min-height': '297mm',
-            'max-height': 'none',
-
-            margin: '0',
-            transform: 'none',
-            visibility: 'visible',
-            opacity: '1',
-
-            'box-sizing': 'border-box',
-            'box-shadow': 'none',
-            overflow: 'visible',
-            background: '#ffffff',
-          };
-
-          Object.entries(overrides).forEach(([property, value]) => {
-            clonedSheet.style.setProperty(
-              property,
-              value,
-              'important'
-            );
-          });
-        },
-      });
-    } finally {
-      if (previousCaptureId === null) {
-        element.removeAttribute('data-pdf-capture');
-      } else {
-        element.setAttribute(
-          'data-pdf-capture',
-          previousCaptureId
-        );
-      }
-    }
-
-    if (!canvas.width || !canvas.height) {
-      throw new Error('The document could not be rendered.');
-    }
-
-    const pixelsPerPage = Math.max(
-      1,
-      Math.round((canvas.width * pageHeight) / pageWidth)
-    );
-
-    // Ignore tiny rounding differences around an exact A4 height.
-    const totalHeight =
-      Math.abs(canvas.height - pixelsPerPage) <= 2
-        ? Math.min(canvas.height, pixelsPerPage)
-        : canvas.height;
-
-    for (
-      let offset = 0;
-      offset < totalHeight;
-      offset += pixelsPerPage
-    ) {
-      const sliceHeight = Math.min(
-        pixelsPerPage,
-        totalHeight - offset
-      );
-
-      const pageCanvas = document.createElement('canvas');
-
-      pageCanvas.width = canvas.width;
-      pageCanvas.height = sliceHeight;
-
-      const context = pageCanvas.getContext('2d');
-
-      if (!context) {
-        throw new Error('Could not create the PDF page.');
-      }
-
-      context.fillStyle = '#ffffff';
-      context.fillRect(
-        0,
-        0,
-        pageCanvas.width,
-        pageCanvas.height
-      );
-
-      context.drawImage(
-        canvas,
-        0,
-        offset,
-        canvas.width,
-        sliceHeight,
-        0,
-        0,
-        canvas.width,
-        sliceHeight
-      );
-
-      if (addedPages > 0) {
-        pdf.addPage();
-      }
-
-      pdf.addImage(
-        pageCanvas.toDataURL('image/png'),
-        'PNG',
-        0,
-        0,
-        pageWidth,
-        (sliceHeight * pageWidth) / canvas.width
-      );
-
-      addedPages += 1;
-
-      pageCanvas.width = 0;
-      pageCanvas.height = 0;
-    }
-
-    canvas.width = 0;
-    canvas.height = 0;
-  }
-
-  pdf.save(filename);
-};
-
 /* =========================================================
    EDITABLE FIELD
    ========================================================= */
@@ -1171,8 +987,11 @@ const ExportDocumentsModal = ({
     setNotice(null);
 
     try {
-      const elements = documentsToDownload.map(
-        (doc) => sheetRefs.current[doc.id]
+      const sections = documentsToDownload.map(
+        (doc) => ({
+          element: sheetRefs.current[doc.id],
+          title: doc.label,
+        })
       );
 
       const filename =
@@ -1180,8 +999,8 @@ const ExportDocumentsModal = ({
           ? `${documentsToDownload[0].file}-${safeInvoiceNumber}.pdf`
           : `Export-Documents-${safeInvoiceNumber}.pdf`;
 
-      await savePdf(
-        elements,
+      await downloadTextPdf(
+        sections,
         filename,
         (current, total) => {
           setProgress(
@@ -1202,7 +1021,10 @@ const ExportDocumentsModal = ({
 
       setNotice({
         type: 'error',
-        text: 'Could not generate the PDF. Please try again.',
+        text:
+          error instanceof UnsupportedPdfTextError
+            ? error.message
+            : 'Could not generate the PDF. Please try again.',
       });
     } finally {
       busyRef.current = false;
@@ -1579,6 +1401,7 @@ const ExportDocumentsModal = ({
                     downloadDocuments([activeId])
                   }
                   disabled={isBusy}
+                  title="Searchable text PDF. Use Print to preserve the visual layout."
                 >
                   {busy === 'download' ? (
                     <span
@@ -1814,7 +1637,7 @@ const ExportDocumentsModal = ({
             </div>
 
             <span>
-              Selected documents download together as one PDF.
+              PDFs are searchable text; use Print to preserve the visual layout.
             </span>
           </div>
 

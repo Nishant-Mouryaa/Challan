@@ -43,11 +43,6 @@ const displayDate = (value) => {
   }
 };
 
-const dateTimestamp = (value) => {
-  const timestamp = new Date(value || '').getTime();
-  return Number.isFinite(timestamp) ? timestamp : 0;
-};
-
 const getItemAmount = (item) => {
   if (
     item.amount !== undefined &&
@@ -554,6 +549,9 @@ const InvoiceDetailsModal = ({ invoice, onClose }) => {
 
 export default function ViewInternationalInvoices() {
   const [invoices, setInvoices] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [countries, setCountries] = useState([]);
+  const [recipientLoadError, setRecipientLoadError] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [notice, setNotice] = useState('');
@@ -576,8 +574,16 @@ export default function ViewInternationalInvoices() {
     setLoadError('');
 
     try {
+      const params = new URLSearchParams({
+        page: String(page),
+        pageSize: String(PAGE_SIZE),
+        sort,
+      });
+      if (searchTerm.trim()) params.set('search', searchTerm.trim());
+      if (country) params.set('country', country);
+
       const response = await authenticatedFetch(
-        '/api/international-invoices'
+        `/api/international-invoices?${params.toString()}`
       );
 
       const data = await readResponse(response);
@@ -588,14 +594,15 @@ export default function ViewInternationalInvoices() {
         );
       }
 
-      if (!Array.isArray(data)) {
+      if (!data || !Array.isArray(data.invoices) || !Number.isFinite(data.total)) {
         throw new Error(
           'The server returned an unexpected invoice format.'
         );
       }
 
       if (requestId === requestIdRef.current) {
-        setInvoices(data);
+        setInvoices(data.invoices);
+        setTotal(data.total);
       }
     } catch (error) {
       if (requestId === requestIdRef.current) {
@@ -612,99 +619,65 @@ export default function ViewInternationalInvoices() {
         setLoading(false);
       }
     }
-  }, []);
+  }, [country, page, searchTerm, sort]);
 
   useEffect(() => {
-    fetchInvoices();
+    const timer = window.setTimeout(fetchInvoices, searchTerm.trim() ? 250 : 0);
 
     return () => {
+      window.clearTimeout(timer);
       requestIdRef.current += 1;
     };
-  }, [fetchInvoices]);
+  }, [fetchInvoices, searchTerm]);
 
-  const countries = [
-    ...new Set(
-      invoices
-        .map((invoice) =>
-          String(invoice.consigneeDetails?.country || '').trim()
-        )
-        .filter(Boolean)
-    ),
-  ].sort((a, b) => a.localeCompare(b));
+  useEffect(() => {
+    let active = true;
 
-  const currencies = new Set(
-    invoices
-      .map((invoice) => invoice.currencyCode)
-      .filter(Boolean)
-  );
+    authenticatedFetch('/api/international-invoices/consignees')
+      .then(async (response) => {
+        const data = await readResponse(response);
+        if (!response.ok) {
+          throw new Error(data?.error || 'Unable to load invoice destinations.');
+        }
+        if (!Array.isArray(data)) {
+          throw new Error('The server returned an unexpected recipient format.');
+        }
+        if (active) {
+          const names = [
+            ...new Set(
+              data
+                .map((recipient) =>
+                  String(recipient.details?.country || '').trim()
+                )
+                .filter(Boolean)
+            ),
+          ].sort((a, b) => a.localeCompare(b));
+          setCountries(names);
+          setRecipientLoadError('');
+        }
+      })
+      .catch((error) => {
+        console.error('Error fetching invoice destinations:', error);
+        if (active) {
+          setRecipientLoadError(
+            error instanceof Error
+              ? error.message
+              : 'Unable to load invoice destinations.'
+          );
+        }
+      });
 
-  const normalizedSearch = searchTerm.trim().toLowerCase();
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const filteredInvoices = invoices
-    .filter((invoice) => {
-      const searchable = [
-        invoice.invoiceNo,
-        invoice.consigneeDetails?.name,
-        invoice.consigneeDetails?.company,
-        invoice.consigneeDetails?.country,
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase();
-
-      const matchesSearch =
-        !normalizedSearch ||
-        searchable.includes(normalizedSearch);
-
-      const matchesCountry =
-        !country ||
-        String(
-          invoice.consigneeDetails?.country || ''
-        ).trim() === country;
-
-      return matchesSearch && matchesCountry;
-    })
-    .sort((a, b) => {
-      if (sort === 'oldest') {
-        return (
-          dateTimestamp(a.invoiceDate) -
-          dateTimestamp(b.invoiceDate)
-        );
-      }
-
-      if (sort === 'number') {
-        return String(a.invoiceNo || '').localeCompare(
-          String(b.invoiceNo || ''),
-          undefined,
-          { numeric: true }
-        );
-      }
-
-      if (sort === 'recipient') {
-        return String(
-          a.consigneeDetails?.name || ''
-        ).localeCompare(
-          String(b.consigneeDetails?.name || '')
-        );
-      }
-
-      return (
-        dateTimestamp(b.invoiceDate) -
-        dateTimestamp(a.invoiceDate)
-      );
-    });
-
-  const pageCount = Math.max(
-    1,
-    Math.ceil(filteredInvoices.length / PAGE_SIZE)
-  );
-
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
-  const startIndex = (currentPage - 1) * PAGE_SIZE;
-
-  const visibleInvoices = filteredInvoices.slice(
-    startIndex,
-    startIndex + PAGE_SIZE
+  const startIndex = total ? (currentPage - 1) * PAGE_SIZE : 0;
+  const visibleInvoices = invoices;
+  const currencies = new Set(
+    invoices.map((invoice) => invoice.currencyCode).filter(Boolean)
   );
 
   const hasFilters = Boolean(searchTerm || country);
@@ -748,10 +721,12 @@ export default function ViewInternationalInvoices() {
         );
       }
 
-      setInvoices((previous) =>
-        previous.filter((item) => item.id !== invoice.id)
-      );
-
+      setTotal((previous) => Math.max(0, previous - 1));
+      if (invoices.length === 1 && page > 1) {
+        setPage((previous) => previous - 1);
+      } else {
+        fetchInvoices();
+      }
       setNotice('Invoice deleted successfully.');
     } catch (error) {
       console.error('Error deleting invoice:', error);
@@ -848,9 +823,9 @@ export default function ViewInternationalInvoices() {
           <div className={s.statsGrid}>
             <StatCard
               icon="file"
-              label="Total invoices"
-              value={loading && !invoices.length ? '—' : invoices.length}
-              hint="Invoices in your workspace"
+              label="Matching invoices"
+              value={loading && !invoices.length ? '—' : total}
+              hint="Results for the current filters"
             />
 
             <StatCard
@@ -862,9 +837,9 @@ export default function ViewInternationalInvoices() {
 
             <StatCard
               icon="file"
-              label="Currencies"
+              label="Currencies on page"
               value={loading && !invoices.length ? '—' : currencies.size}
-              hint="Currencies used in your invoices"
+              hint="Currencies on the current page"
             />
           </div>
 
@@ -888,7 +863,7 @@ export default function ViewInternationalInvoices() {
               </div>
 
               <span className={s.countBadge}>
-                {filteredInvoices.length} results
+                {total} results
               </span>
             </div>
 
@@ -929,6 +904,11 @@ export default function ViewInternationalInvoices() {
                     </option>
                   ))}
                 </select>
+                {recipientLoadError && (
+                  <span className={s.filterError} role="alert">
+                    {recipientLoadError}
+                  </span>
+                )}
               </label>
 
               <label className={s.filterField}>
@@ -976,7 +956,7 @@ export default function ViewInternationalInvoices() {
                 <strong>Loading invoices</strong>
                 <p>Retrieving your invoice library…</p>
               </div>
-            ) : !filteredInvoices.length ? (
+            ) : !invoices.length ? (
               <div className={s.statePanel}>
                 <div className={s.emptyIcon}>
                   <Icon
@@ -1173,10 +1153,10 @@ export default function ViewInternationalInvoices() {
                     <strong>
                       {Math.min(
                         startIndex + PAGE_SIZE,
-                        filteredInvoices.length
+                        total
                       )}
                     </strong>{' '}
-                    of {filteredInvoices.length} invoices
+                    of {total} invoices
                   </span>
 
                   <div className={s.paginationActions}>

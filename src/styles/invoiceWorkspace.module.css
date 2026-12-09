@@ -1719,3 +1719,84 @@
   font-size: 11px;
   line-height: 1.6;
 }
+/* ---------- shipment boxes ---------- */
+.boxEditor {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.boxToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.boxDivisor {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.boxDivisor select {
+  padding: 6px 8px;
+}
+.boxHint,
+.boxEmpty {
+  margin: 0;
+  font-size: 0.82rem;
+  opacity: 0.75;
+}
+.boxWarning {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #9a5b00;
+}
+.boxTableWrap {
+  overflow-x: auto;
+}
+.boxTable {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+.boxTable th,
+.boxTable td {
+  padding: 4px 6px;
+  text-align: left;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+}
+.boxTable thead th {
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.75;
+}
+.boxTable input {
+  width: 100%;
+  min-width: 56px;
+  padding: 6px 8px;
+}
+.boxTable tfoot th,
+.boxTable tfoot td {
+  font-weight: 700;
+  border-bottom: 0;
+}
+.boxCalc {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.boxActions {
+  white-space: nowrap;
+}
+.boxIconButton {
+  padding: 4px 8px;
+  margin-left: 4px;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.boxIconButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}

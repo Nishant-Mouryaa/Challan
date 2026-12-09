@@ -4,6 +4,13 @@ import { CURRENCIES, currencyName, round2 } from '../data/currencies';
 import { authenticatedFetch } from '../lib/supabaseClient';
 import { buildInitialInvoice, EMPTY_ITEM } from '../data/internationalInvoicePresets';
 import {
+  DEFAULT_VOL_DIVISOR,
+  MAX_BOXES,
+  boxTotalFields,
+  emptyBox,
+  removeBoxAt,
+} from '../utils/shipmentBoxes';
+import {
   MODES,
   COURIER_PURPOSES,
   getMode,
@@ -13,6 +20,19 @@ import {
 
 const calculateTotal = (items) =>
   round2(items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0));
+
+const EMPTY_TOTAL_FIELDS = {
+  totalPackages: '',
+  netWeight: '',
+  grossWeight: '',
+  dimensionalWeight: '',
+};
+
+/** Re-derives packages and weights from the boxes. No boxes = manual fields stay as typed. */
+const withBoxTotals = (data) => {
+  const fields = boxTotalFields(data.boxes, data.volDivisor || DEFAULT_VOL_DIVISOR);
+  return fields ? { ...data, ...fields } : data;
+};
 
 /** Pure helper: switch an invoice object to a mode, keeping anything the user typed. */
 const withMode = (data, modeId) => {
@@ -114,6 +134,42 @@ export const useInternationalInvoice = (initialData = null) => {
     });
   }, []);
 
+  /** Boxes: the single source for package count, weights and dimensions. */
+  const addBox = useCallback((template = null) => {
+    setInvoiceData((prev) => {
+      const boxes = prev.boxes || [];
+      if (boxes.length >= MAX_BOXES) return prev;
+      const box = { ...emptyBox(boxes.length + 1), ...(template || {}) };
+      box.no = String(boxes.length + 1);
+      return withBoxTotals({ ...prev, boxes: [...boxes, box] });
+    });
+  }, []);
+
+  const updateBox = useCallback((index, updates) => {
+    setInvoiceData((prev) => {
+      const boxes = [...(prev.boxes || [])];
+      if (!boxes[index]) return prev;
+      boxes[index] = { ...boxes[index], ...updates, no: boxes[index].no };
+      return withBoxTotals({ ...prev, boxes });
+    });
+  }, []);
+
+  const removeBox = useCallback((index) => {
+    setInvoiceData((prev) => {
+      const current = prev.boxes || [];
+      if (!current[index]) return prev;
+      const { boxes, items } = removeBoxAt(current, prev.items || [], index);
+      // last box gone: clear the derived figures instead of leaving stale numbers behind
+      return boxes.length
+        ? withBoxTotals({ ...prev, boxes, items })
+        : { ...prev, boxes, items, ...EMPTY_TOTAL_FIELDS };
+    });
+  }, []);
+
+  const setVolDivisor = useCallback((divisor) => {
+    setInvoiceData((prev) => withBoxTotals({ ...prev, volDivisor: Number(divisor) || DEFAULT_VOL_DIVISOR }));
+  }, []);
+
   const addItem = useCallback(() => {
     setInvoiceData((prev) => ({
       ...prev,
@@ -177,6 +233,10 @@ export const useInternationalInvoice = (initialData = null) => {
     updateConsigneeDetails,
     applyMode,
     updateModeDetails,
+    addBox,
+    updateBox,
+    removeBox,
+    setVolDivisor,
     addItem,
     removeItem,
     updateItem,
