@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Head from 'next/head';
+import Link from 'next/link';
 
-import MainLayout from '../components/Layout/MainLayout';
 import { authenticatedFetch } from '../lib/supabaseClient';
 import InvoiceDocument from '../components/InvoiceDocument';
 import { ZONES, classifyZone } from '../lib/misBilling';
@@ -126,6 +126,7 @@ const TABS = [
 export default function MisBillingPage() {
   const [tab, setTab] = useState('invoices');
   const [openInvoiceId, setOpenInvoiceId] = useState('');
+  const [billingSidebarCollapsed, setBillingSidebarCollapsed] = useState(false);
 
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -157,6 +158,27 @@ export default function MisBillingPage() {
       .finally(() => setLoading(false));
   }, [loadSetup, reportError]);
 
+  useEffect(() => {
+    try {
+      setBillingSidebarCollapsed(
+        window.localStorage.getItem('misBillingSidebarCollapsed') === 'true'
+      );
+    } catch (error) {
+      console.error('Unable to load MIS billing sidebar preference:', error);
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        'misBillingSidebarCollapsed',
+        String(billingSidebarCollapsed)
+      );
+    } catch (error) {
+      console.error('Unable to save MIS billing sidebar preference:', error);
+    }
+  }, [billingSidebarCollapsed]);
+
   const switchTab = (next) => {
     setTab(next);
     setError('');
@@ -175,101 +197,145 @@ export default function MisBillingPage() {
   const ratedCount = clients.filter((c) => isRated(c.card)).length;
 
   return (
-    <MainLayout>
+    <>
       <Head>
         <title>MIS billing — easyOp</title>
       </Head>
 
-      <div className={s.page}>
-        <header className={s.header}>
-          <div className={s.eyebrow}>COURIER BILLING</div>
-          <h1>MIS billing</h1>
-          <p>
-            Your MIS already sorts every consignment under its client. Pick a client and a
-            date range, and the bill is built from those consignments using that
-            client&apos;s rate card.
-          </p>
+      <div className={s.standalone}>
+        <header className={s.topbar}>
+          <Link href="/" className={s.brand}>
+            <span className={s.brandMark}>eO</span>
+            <span>MIS billing</span>
+          </Link>
+          <Link href="/" className={s.backLink}>
+            <span aria-hidden="true">←</span>
+            Dashboard
+          </Link>
         </header>
 
-        <nav className={s.tabs} aria-label="Billing sections">
-          {TABS.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              className={`${s.tab} ${tab === item.key ? s.tabActive : ''}`}
-              onClick={() => switchTab(item.key)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
+        <main
+          className={`${s.workspace} ${billingSidebarCollapsed ? s.workspaceCollapsed : ''}`}
+        >
+          <aside
+            className={`${s.sidebar} ${billingSidebarCollapsed ? s.sidebarCollapsed : ''}`}
+            aria-label="MIS billing navigation"
+          >
+            <div className={s.sidebarHeader}>
+              <div className={s.sidebarLabel}>BILLING WORKSPACE</div>
+              <button
+                type="button"
+                className={s.sidebarCollapse}
+                onClick={() => setBillingSidebarCollapsed((collapsed) => !collapsed)}
+                aria-label={billingSidebarCollapsed ? 'Expand billing sidebar' : 'Collapse billing sidebar'}
+                title={billingSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              >
+                <span aria-hidden="true">{billingSidebarCollapsed ? '›' : '‹'}</span>
+              </button>
+            </div>
+            <nav className={s.sidebarNav}>
+              {TABS.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  className={`${s.sidebarItem} ${tab === item.key ? s.sidebarItemActive : ''}`}
+                  onClick={() => switchTab(item.key)}
+                  aria-current={tab === item.key ? 'page' : undefined}
+                >
+                  <span className={s.sidebarIcon} aria-hidden="true">
+                    {item.key === 'invoices'
+                      ? 'IV'
+                      : item.key === 'new'
+                        ? '+'
+                        : item.key === 'rates'
+                          ? 'RC'
+                          : 'BP'}
+                  </span>
+                  <span className={s.sidebarItemText}>{item.label}</span>
+                </button>
+              ))}
+            </nav>
+          </aside>
 
-        {error && <div className={s.error} role="alert">{error}</div>}
-        {notice && <div className={s.notice} role="status">{notice}</div>}
+          <div className={s.page}>
+            <header className={s.header}>
+              <div className={s.eyebrow}>COURIER BILLING</div>
+              <h1>MIS billing</h1>
+              <p>
+                Your MIS already sorts every consignment under its client. Pick a client and a
+                date range, and the bill is built from those consignments using that
+                client&apos;s rate card.
+              </p>
+            </header>
 
-        {loading ? (
-          <p className={s.hint}>Loading…</p>
-        ) : (
-          <>
-            {tab !== 'profile' && profileLoaded && !profileReady && (
-              <div className={s.warn}>
-                Fill in your <strong>Billing profile</strong> (business name, state, origin
-                city) before creating invoices.
-              </div>
+            {error && <div className={s.error} role="alert">{error}</div>}
+            {notice && <div className={s.notice} role="status">{notice}</div>}
+
+            {loading ? (
+              <p className={s.hint}>Loading…</p>
+            ) : (
+              <>
+                {tab !== 'profile' && profileLoaded && !profileReady && (
+                  <div className={s.warn}>
+                    Fill in your <strong>Billing profile</strong> (business name, state, origin
+                    city) before creating invoices.
+                  </div>
+                )}
+
+                {tab === 'invoices' && (
+                  <InvoicesTab
+                    openInvoiceId={openInvoiceId}
+                    onOpen={openInvoice}
+                    onClose={() => setOpenInvoiceId('')}
+                    onError={reportError}
+                    onNotice={setNotice}
+                  />
+                )}
+
+                {tab === 'new' && (
+                  <NewInvoiceTab
+                    clients={clients}
+                    ratedCount={ratedCount}
+                    onCreated={(invoice) => {
+                      setNotice(`Invoice ${invoice.invoiceNo} created.`);
+                      openInvoice(invoice.id);
+                    }}
+                    onError={reportError}
+                    onGoRates={() => switchTab('rates')}
+                  />
+                )}
+
+                {tab === 'rates' && (
+                  <RateCardsTab
+                    clients={clients}
+                    onSaved={(clientId, card) => {
+                      setClients((list) =>
+                        list.map((c) => (c.id === clientId ? { ...c, card } : c))
+                      );
+                      setNotice('Rate card saved.');
+                      setError('');
+                    }}
+                    onError={reportError}
+                  />
+                )}
+
+                {tab === 'profile' && (
+                  <ProfileTab
+                    profile={profile}
+                    onSaved={(next) => {
+                      setProfile({ ...EMPTY_PROFILE, ...next });
+                      setNotice('Billing profile saved.');
+                      setError('');
+                    }}
+                    onError={reportError}
+                  />
+                )}
+              </>
             )}
-
-            {tab === 'invoices' && (
-              <InvoicesTab
-                openInvoiceId={openInvoiceId}
-                onOpen={openInvoice}
-                onClose={() => setOpenInvoiceId('')}
-                onError={reportError}
-                onNotice={setNotice}
-              />
-            )}
-
-            {tab === 'new' && (
-              <NewInvoiceTab
-                clients={clients}
-                ratedCount={ratedCount}
-                onCreated={(invoice) => {
-                  setNotice(`Invoice ${invoice.invoiceNo} created.`);
-                  openInvoice(invoice.id);
-                }}
-                onError={reportError}
-                onGoRates={() => switchTab('rates')}
-              />
-            )}
-
-            {tab === 'rates' && (
-              <RateCardsTab
-                clients={clients}
-                onSaved={(clientId, card) => {
-                  setClients((list) =>
-                    list.map((c) => (c.id === clientId ? { ...c, card } : c))
-                  );
-                  setNotice('Rate card saved.');
-                  setError('');
-                }}
-                onError={reportError}
-              />
-            )}
-
-            {tab === 'profile' && (
-              <ProfileTab
-                profile={profile}
-                onSaved={(next) => {
-                  setProfile({ ...EMPTY_PROFILE, ...next });
-                  setNotice('Billing profile saved.');
-                  setError('');
-                }}
-                onError={reportError}
-              />
-            )}
-          </>
-        )}
+          </div>
+        </main>
       </div>
-    </MainLayout>
+    </>
   );
 }
 
