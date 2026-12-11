@@ -118,12 +118,69 @@ const emptyCard = () => ({
   zonePolicy: { version: 1 },
 });
 
+const iconProps = {
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.8,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+};
+
+const ICONS = {
+  invoices: (
+    <svg {...iconProps}><path d="M7 3h8l4 4v14H7z" /><path d="M15 3v4h4" /><path d="M10 12h6M10 16h6" /></svg>
+  ),
+  new: (
+    <svg {...iconProps}><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></svg>
+  ),
+  walkin: (
+    <svg {...iconProps}><path d="M13 3 5 14h6l-1 7 8-11h-6z" /></svg>
+  ),
+  rates: (
+    <svg {...iconProps}><path d="M3 12 12 3h8v8l-9 9z" /><circle cx="15.5" cy="8.5" r="1.2" /></svg>
+  ),
+  profile: (
+    <svg {...iconProps}><path d="M4 21V7l8-4 8 4v14" /><path d="M9 21v-6h6v6M9 10h.01M15 10h.01" /></svg>
+  ),
+};
+
 const TABS = [
-  { key: 'invoices', label: 'Invoices' },
-  { key: 'new', label: 'New invoice' },
-  { key: 'walkin', label: 'Quick bills' },
-  { key: 'rates', label: 'Rate cards' },
-  { key: 'profile', label: 'Billing profile' },
+  {
+    key: 'invoices',
+    label: 'Invoices',
+    group: 'Billing',
+    title: 'Invoices',
+    desc: 'Every bill raised from your MIS consignments, newest first. Open one to print, export or cancel it.',
+  },
+  {
+    key: 'new',
+    label: 'New invoice',
+    group: 'Billing',
+    title: 'New invoice',
+    desc: 'Pick a client and a booking period. The bill is built from their consignments using their rate card.',
+  },
+  {
+    key: 'walkin',
+    label: 'Quick bills',
+    group: 'Billing',
+    title: 'Quick bills',
+    desc: 'Walk-in and one-off bills without a client rate card.',
+  },
+  {
+    key: 'rates',
+    label: 'Rate cards',
+    group: 'Setup',
+    title: 'Rate cards',
+    desc: 'Weight slabs by destination zone, fuel surcharge and GST for each client.',
+  },
+  {
+    key: 'profile',
+    label: 'Billing profile',
+    group: 'Setup',
+    title: 'Billing profile',
+    desc: 'The seller details printed at the top of every bill.',
+  },
 ];
 
 /* ---------------------------------------------------------
@@ -202,6 +259,7 @@ export default function MisBillingPage() {
 
   const profileReady = Boolean(profile.businessName && profile.state);
   const ratedCount = clients.filter((c) => isRated(c.card)).length;
+  const activeTab = TABS.find((item) => item.key === tab) || TABS[0];
 
   return (
     <>
@@ -213,7 +271,9 @@ export default function MisBillingPage() {
         <header className={s.topbar}>
           <Link href="/" className={s.brand}>
             <span className={s.brandMark}>eO</span>
-            <span>MIS billing</span>
+            <span className={s.brandText}>
+              easyOp<i aria-hidden="true" /><span>MIS billing</span>
+            </span>
           </Link>
           <Link href="/" className={s.backLink}>
             <span aria-hidden="true">←</span>
@@ -241,40 +301,40 @@ export default function MisBillingPage() {
               </button>
             </div>
             <nav className={s.sidebarNav}>
-              {TABS.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  className={`${s.sidebarItem} ${tab === item.key ? s.sidebarItemActive : ''}`}
-                  onClick={() => switchTab(item.key)}
-                  aria-current={tab === item.key ? 'page' : undefined}
-                >
-                  <span className={s.sidebarIcon} aria-hidden="true">
-                    {item.key === 'invoices'
-                      ? 'IV'
-                      : item.key === 'new'
-                        ? '+'
-                        : item.key === 'walkin'
-                          ? 'QB'
-                          : item.key === 'rates'
-                            ? 'RC'
-                            : 'BP'}
-                  </span>
-                  <span className={s.sidebarItemText}>{item.label}</span>
-                </button>
+              {TABS.map((item, index) => (
+                <React.Fragment key={item.key}>
+                  {item.group !== TABS[index - 1]?.group && (
+                    <div className={s.sidebarGroup}>{item.group.toUpperCase()}</div>
+                  )}
+                  <button
+                    type="button"
+                    className={`${s.sidebarItem} ${tab === item.key ? s.sidebarItemActive : ''}`}
+                    onClick={() => switchTab(item.key)}
+                    aria-current={tab === item.key ? 'page' : undefined}
+                    title={item.label}
+                  >
+                    <span className={s.sidebarIcon} aria-hidden="true">
+                      {ICONS[item.key]}
+                    </span>
+                    <span className={s.sidebarItemText}>{item.label}</span>
+                  </button>
+                </React.Fragment>
               ))}
             </nav>
+
+            <div className={s.sidebarFoot}>
+              <strong>
+                {ratedCount} of {clients.length} clients rated
+              </strong>
+              Clients need a rate card before they can be invoiced.
+            </div>
           </aside>
 
           <div className={s.page}>
             <header className={s.header}>
               <div className={s.eyebrow}>COURIER BILLING</div>
-              <h1>MIS billing</h1>
-              <p>
-                Your MIS already sorts every consignment under its client. Pick a client and a
-                date range, and the bill is built from those consignments using that
-                client&apos;s rate card.
-              </p>
+              <h1>{activeTab.title}</h1>
+              <p>{activeTab.desc}</p>
             </header>
 
             {error && <div className={s.error} role="alert">{error}</div>}
@@ -1234,6 +1294,7 @@ function NewInvoiceTab({ clients, ratedCount, onCreated, onError, onGoRates }) {
 
 function InvoicesTab({ openInvoiceId, onOpen, onClose, onError, onNotice }) {
   const [invoices, setInvoices] = useState(null);
+  const [query, setQuery] = useState('');
 
   const load = useCallback(async () => {
     const result = await requestJson('/api/mis/billing/invoices?pageSize=100');
@@ -1261,7 +1322,8 @@ function InvoicesTab({ openInvoiceId, onOpen, onClose, onError, onNotice }) {
 
   if (!invoices.length) {
     return (
-      <section className={s.card}>
+      <section className={`${s.card} ${s.empty}`}>
+        <div className={s.emptyIcon} aria-hidden="true">{ICONS.invoices}</div>
         <h2>No invoices yet</h2>
         <p className={s.hint}>
           Set your billing profile and a client&apos;s rate card, then create your first
@@ -1271,41 +1333,81 @@ function InvoicesTab({ openInvoiceId, onOpen, onClose, onError, onNotice }) {
     );
   }
 
+  const issued = invoices.filter((inv) => inv.status !== 'cancelled');
+  const billed = issued.reduce((sum, inv) => sum + (Number(inv.total) || 0), 0);
+  const consignments = issued.reduce((sum, inv) => sum + (Number(inv.consignmentCount) || 0), 0);
+  const needle = query.trim().toLowerCase();
+  const visible = needle
+    ? invoices.filter((inv) =>
+        `${inv.invoiceNo} ${inv.clientName}`.toLowerCase().includes(needle)
+      )
+    : invoices;
+  const initials = (name = '') =>
+    name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '—';
+
   return (
-    <section className={s.card}>
-      <div className={s.tableWrap}>
-        <table className={s.table}>
-          <thead>
-            <tr>
-              <th>Invoice no.</th>
-              <th>Date</th>
-              <th>Client</th>
-              <th>Period</th>
-              <th className={s.num}>Consignments</th>
-              <th className={s.num}>Total (₹)</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {invoices.map((inv) => (
-              <tr key={inv.id} className={s.rowLink} onClick={() => onOpen(inv.id)}>
-                <td><strong>{inv.invoiceNo}</strong></td>
-                <td>{shortDate(inv.invoiceDate)}</td>
-                <td>{inv.clientName}</td>
-                <td>{shortDate(inv.periodFrom)} – {shortDate(inv.periodTo)}</td>
-                <td className={s.num}>{inv.consignmentCount}</td>
-                <td className={s.num}>{inv.status === 'cancelled' ? '—' : inr(inv.total)}</td>
-                <td>
-                  <span className={`${s.badge} ${inv.status === 'cancelled' ? s.badgeCancelled : s.badgeOk}`}>
-                    {inv.status === 'cancelled' ? 'Cancelled' : 'Issued'}
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <>
+      <div className={s.stats}>
+        <div className={`${s.stat} ${s.statAccent}`}><strong>₹ {inr(billed)}</strong><span>Total billed</span></div>
+        <div className={s.stat}><strong>{issued.length}</strong><span>Issued invoices</span></div>
+        <div className={s.stat}><strong>{consignments}</strong><span>Consignments billed</span></div>
+        <div className={s.stat}><strong>{invoices.length - issued.length}</strong><span>Cancelled</span></div>
       </div>
-    </section>
+
+      <section className={s.card}>
+        <div className={s.toolbar}>
+          <h2>All invoices</h2>
+          <input
+            className={s.search}
+            type="search"
+            placeholder="Search invoice or client"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label="Search invoices"
+          />
+        </div>
+        <div className={s.tableWrap}>
+          <table className={s.table}>
+            <thead>
+              <tr>
+                <th>Invoice no.</th>
+                <th>Date</th>
+                <th>Client</th>
+                <th>Period</th>
+                <th className={s.num}>Consignments</th>
+                <th className={s.num}>Total (₹)</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((inv) => (
+                <tr key={inv.id} className={s.rowLink} onClick={() => onOpen(inv.id)}>
+                  <td><span className={s.invNo}>{inv.invoiceNo}</span></td>
+                  <td className={s.muted}>{shortDate(inv.invoiceDate)}</td>
+                  <td>
+                    <span className={s.clientCell}>
+                      <span className={s.avatar} aria-hidden="true">{initials(inv.clientName)}</span>
+                      <span>{inv.clientName}</span>
+                    </span>
+                  </td>
+                  <td className={s.muted}>{shortDate(inv.periodFrom)} – {shortDate(inv.periodTo)}</td>
+                  <td className={s.num}>{inv.consignmentCount}</td>
+                  <td className={s.num}><strong>{inv.status === 'cancelled' ? '—' : inr(inv.total)}</strong></td>
+                  <td>
+                    <span className={`${s.badge} ${inv.status === 'cancelled' ? s.badgeCancelled : s.badgeOk}`}>
+                      {inv.status === 'cancelled' ? 'Cancelled' : 'Issued'}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+              {!visible.length && (
+                <tr><td colSpan={7} className={s.muted} style={{ textAlign: 'center', padding: 28 }}>No invoices match “{query}”.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </>
   );
 }
 
