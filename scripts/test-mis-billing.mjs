@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   ZONES, classifyZone, computeFreightPaise, priceShipments, computeTotals, cleanRates,
+  determineSupplyType, gstinStateCode, toPaise,
 } from '../src/lib/misBilling.js';
 
 assert.deepEqual(
@@ -65,4 +66,42 @@ assert.equal(selectedFuel.every((line) => line.fuelPct === 30), true);
 
 assert.equal(cleanRates({ local: { first: 'x' } }), null);
 assert.deepEqual(cleanRates({ local: { first: '30', extra: '' }, roi: { first: '' } }), { local: { first: 30, extra: 0 } });
+
+// ---- Supply type: GSTIN state code decides CGST+SGST vs IGST ----
+const MH = '27ABCDE1234F1Z5';
+const GJ = '24ABCDE1234F1Z5';
+assert.equal(gstinStateCode(MH), '27');
+assert.equal(gstinStateCode('not-a-gstin'), '');
+assert.deepEqual(determineSupplyType({ gstin: MH, state: 'Maharashtra' }, { gstin: MH }), { supplyType: 'intra', basis: 'gstin' });
+assert.deepEqual(determineSupplyType({ gstin: MH, state: 'Maharashtra' }, { gstin: GJ }), { supplyType: 'inter', basis: 'gstin' });
+// GSTIN wins over a mismatching state name typed in the rate card
+assert.equal(determineSupplyType({ gstin: MH, state: 'Maharashtra' }, { gstin: MH, state: 'Gujarat' }).supplyType, 'intra');
+// No buyer GSTIN: compare state names, ignoring case and spacing
+assert.deepEqual(determineSupplyType({ gstin: MH, state: 'Maharashtra' }, { state: ' maharashtra ' }), { supplyType: 'intra', basis: 'state' });
+assert.deepEqual(determineSupplyType({ gstin: MH, state: 'Maharashtra' }, { state: 'Gujarat' }), { supplyType: 'inter', basis: 'state' });
+// Nothing known about the buyer: same-state
+assert.deepEqual(determineSupplyType({ gstin: MH, state: 'Maharashtra' }, {}), { supplyType: 'intra', basis: 'default' });
+
+// ---- IGST totals: whole tax in one head, same grand total ----
+const sample = [{ freightPaise: 19000, odaPaise: 0, riskPaise: 0, miscPaise: 0 }];
+const intra = computeTotals(sample, { fuelPct: 10, gstRate: 18, supplyType: 'intra' });
+const inter = computeTotals(sample, { fuelPct: 10, gstRate: 18, supplyType: 'inter' });
+assert.deepEqual([inter.cgst, inter.sgst, inter.igst], [0, 0, intra.cgst + intra.sgst]);
+assert.equal(inter.total, intra.total);
+assert.equal(inter.taxable + inter.igst + inter.roundOff, inter.total);
+assert.equal(intra.igst, 0);
+// default stays same-state, so existing callers are unchanged
+assert.deepEqual(computeTotals(sample, { fuelPct: 10, gstRate: 18 }), intra);
+
+// ---- Page maths: rupee inputs through paise give the server's figures ----
+const pageLines = [{ freight: 100.1, oda: 0.2, riskSurcharge: 0, misc: 0.1 }];
+const viaPage = computeTotals(
+  pageLines.map((l) => ({ freightPaise: toPaise(l.freight), odaPaise: toPaise(l.oda), riskPaise: toPaise(l.riskSurcharge), miscPaise: toPaise(l.misc), fuelApplicable: false })),
+  { gstRate: 18, supplyType: 'intra' }
+);
+assert.equal(viaPage.taxable, 10040); // 100.10 + 0.20 + 0.10 with no float drift
+assert.equal(viaPage.cgst + viaPage.sgst, Math.round(10040 * 0.18));
+assert.equal(viaPage.taxable + viaPage.cgst + viaPage.sgst + viaPage.roundOff, viaPage.total);
+assert.equal(viaPage.total % 100, 0);
+
 console.log('all billing calculation tests passed');

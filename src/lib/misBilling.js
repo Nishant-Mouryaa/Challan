@@ -237,10 +237,55 @@ export function priceShipments(shipments, card, settings) {
 }
 
 /* ---------------------------------------------------------
+   SUPPLY TYPE (decides CGST + SGST versus IGST)
+
+   The first two digits of a GSTIN are the state code, so a
+   valid GSTIN on both sides is the most reliable test. When
+   the buyer has no valid GSTIN, fall back to comparing state
+   names. When nothing is known about the buyer, treat it as
+   a same-state supply.
+   --------------------------------------------------------- */
+
+const GSTIN_PATTERN = /^\d{2}[A-Z0-9]{13}$/;
+
+export function gstinStateCode(gstin) {
+  const value = String(gstin || '').trim().toUpperCase();
+
+  return GSTIN_PATTERN.test(value) ? value.slice(0, 2) : '';
+}
+
+export function determineSupplyType(seller, buyer) {
+  const sellerCode = gstinStateCode(seller?.gstin);
+  const buyerCode = gstinStateCode(buyer?.gstin);
+
+  if (sellerCode && buyerCode) {
+    return {
+      supplyType: sellerCode === buyerCode ? 'intra' : 'inter',
+      basis: 'gstin',
+    };
+  }
+
+  const sellerState = normalize(seller?.state);
+  const buyerState = normalize(buyer?.state);
+
+  if (sellerState && buyerState) {
+    return {
+      supplyType: sellerState === buyerState ? 'intra' : 'inter',
+      basis: 'state',
+    };
+  }
+
+  return { supplyType: 'intra', basis: 'default' };
+}
+
+/* ---------------------------------------------------------
    TOTALS: freight + fuel surcharge + GST (CGST + SGST)
    --------------------------------------------------------- */
 
-export function computeTotals(lines, { fuelPct = 30, gstRate }) {
+export function computeTotals(
+  lines,
+  { fuelPct = 30, gstRate, supplyType = 'intra' }
+) {
   const freight = lines.reduce((sum, l) => sum + Number(l.freightPaise || 0), 0);
   const otherCharges = lines.reduce((sum, l) => sum + Number(l.odaPaise || 0) + Number(l.riskPaise || 0) + Number(l.miscPaise || 0), 0);
 
@@ -260,9 +305,11 @@ export function computeTotals(lines, { fuelPct = 30, gstRate }) {
   const taxable = freight + otherCharges + fuel;
   const gstTotal = Math.round((taxable * Number(gstRate || 0)) / 100);
 
-  const cgst = Math.floor(gstTotal / 2);
-  const sgst = gstTotal - cgst;
-  const igst = 0;
+  // Same state: CGST + SGST (half each). Different state: all IGST.
+  const inter = supplyType === 'inter';
+  const cgst = inter ? 0 : Math.floor(gstTotal / 2);
+  const sgst = inter ? 0 : gstTotal - cgst;
+  const igst = inter ? gstTotal : 0;
 
   const gross = taxable + gstTotal;
   const rounded = Math.round(gross / 100) * 100;
@@ -321,4 +368,46 @@ export function cleanRates(input) {
   }
 
   return rates;
+}
+
+/* ---------------------------------------------------------
+   WALK-IN BILL TOTALS
+
+   Each line already carries its own freight, fuel and other
+   charges in paise (priced from the cash rate card or typed by
+   hand). gstRate 0 gives a cash memo with no tax at all.
+   --------------------------------------------------------- */
+
+export function computeWalkinTotals(
+  lines,
+  { gstRate = 0, supplyType = 'intra' } = {}
+) {
+  const sum = (key) =>
+    lines.reduce((total, line) => total + Number(line[key] || 0), 0);
+
+  const freight = sum('freightPaise');
+  const otherCharges = sum('otherPaise');
+  const fuel = sum('fuelPaise');
+  const taxable = freight + otherCharges + fuel;
+
+  const gstTotal = Math.round((taxable * Number(gstRate || 0)) / 100);
+  const inter = supplyType === 'inter';
+  const cgst = inter ? 0 : Math.floor(gstTotal / 2);
+  const sgst = inter ? 0 : gstTotal - cgst;
+  const igst = inter ? gstTotal : 0;
+
+  const gross = taxable + gstTotal;
+  const rounded = Math.round(gross / 100) * 100;
+
+  return {
+    freight,
+    otherCharges,
+    fuel,
+    taxable,
+    cgst,
+    sgst,
+    igst,
+    roundOff: rounded - gross,
+    total: rounded,
+  };
 }

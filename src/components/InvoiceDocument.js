@@ -71,8 +71,12 @@ export default function InvoiceDocument({ invoice }) {
   const metaRight = [
     '',
     'Page : 1',
-    `  Period From: ${dmy(invoice.periodFrom)}`,
-    `  Period To  : ${dmy(invoice.periodTo)}`,
+    ...(invoice.periodFrom
+      ? [
+          `  Period From: ${dmy(invoice.periodFrom)}`,
+          `  Period To  : ${dmy(invoice.periodTo)}`,
+        ]
+      : []),
   ].join('\n');
 
   const billToText = [
@@ -110,7 +114,7 @@ export default function InvoiceDocument({ invoice }) {
 
       <header className={s.center}>
         <div>{up(seller.name)}</div>
-        <div>Authorised Franchisee of : DTDC Express Ltd.</div>
+        {!invoice.hideFranchiseLine && <div>Authorised Franchisee of : DTDC Express Ltd.</div>}
         {seller.address && <div>{up(seller.address)}</div>}
         {sellerLocation && <div>{sellerLocation}</div>}
         {seller.phone && <div>Phone : {seller.phone}</div>}
@@ -118,7 +122,7 @@ export default function InvoiceDocument({ invoice }) {
       </header>
 
       <Rule ch="-" />
-      <div className={s.center}>TAX INVOICE</div>
+      <div className={s.center}>{invoice.documentTitle || 'TAX INVOICE'}</div>
 
       <section className={s.meta}>
         <pre className={s.pre}>{metaLeft}</pre>
@@ -192,8 +196,16 @@ export default function InvoiceDocument({ invoice }) {
         <span>Fuel</span><span>{money(invoice.fuelSurcharge)}</span>
         <span>Taxable Value</span><span>{money(invoice.taxableValue)}</span>
         <span /><span>----------</span>
-        <span>CGST({(rate / 2).toFixed(2)}%)</span><span>{money(invoice.cgst)}</span>
-        <span>SGST({(rate / 2).toFixed(2)}%)</span><span>{money(invoice.sgst)}</span>
+        {invoice.supplyType === 'none' ? null : invoice.supplyType === 'inter' ? (
+          <>
+            <span>IGST({rate.toFixed(2)}%)</span><span>{money(invoice.igst)}</span>
+          </>
+        ) : (
+          <>
+            <span>CGST({(rate / 2).toFixed(2)}%)</span><span>{money(invoice.cgst)}</span>
+            <span>SGST({(rate / 2).toFixed(2)}%)</span><span>{money(invoice.sgst)}</span>
+          </>
+        )}
         {num(invoice.roundOff) !== 0 && (
           <>
             <span>Round Off</span><span>{money(invoice.roundOff)}</span>

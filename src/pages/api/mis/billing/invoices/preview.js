@@ -22,7 +22,23 @@ export default withMisWorkspace(
       manualLines: Array.isArray(body.manualLines) ? body.manualLines : [],
     });
 
+    // Most recent live invoice date, so the page can warn when the
+    // chosen date would sit out of order with the number series.
+    const { data: latest, error: latestError } = await supabase
+      .from('mis_invoices')
+      .select('invoice_date')
+      .eq('workspace_id', workspaceId)
+      .eq('status', 'issued')
+      .order('invoice_date', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (latestError) throw latestError;
+
     return res.status(200).json({
+      supplyType: draft.supplyType,
+      supplyBasis: draft.supplyBasis,
+      lastInvoiceDate: latest?.invoice_date || '',
       client: draft.client,
       fuelSurchargePct: draft.fuelPct,
       gstRate: Number(draft.settings.gst_rate),

@@ -1,6 +1,26 @@
 const hasNumber = (value) =>
   value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0;
 
+export const CASH_ZONES = [
+  { key: 'local', label: 'Local' },
+  { key: 'regional', label: 'Regional' },
+  { key: 'zonal', label: 'Zonal' },
+  { key: 'metro', label: 'Metro' },
+  { key: 'roi', label: 'Rest of India' },
+];
+
+export const CASH_SERVICES = [
+  { key: 'standard', label: 'Standard document', kind: 'slab' },
+  { key: 'express', label: 'Express document', kind: 'slab' },
+  {
+    key: 'surface',
+    label: 'Surface cargo',
+    kind: 'perKg',
+    stepField: 'surfaceMinKg',
+  },
+  { key: 'air', label: 'Air cargo', kind: 'perKg', stepField: 'airMinKg' },
+];
+
 export const DOCUMENT_FIRST_SLAB_KG = 0.25;
 export const DOCUMENT_LATER_SLAB_KG = 0.5;
 

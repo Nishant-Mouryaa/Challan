@@ -1,6 +1,7 @@
 import { apiError, isUuid } from './misApi';
 import {
   computeTotals,
+  determineSupplyType,
   fromPaise,
   priceShipments,
   classifyZone,
@@ -325,12 +326,20 @@ export async function buildInvoiceDraft(
 
   if (unmappedError) throw unmappedError;
 
+  const { supplyType, basis: supplyBasis } = determineSupplyType(
+    { gstin: settings.gstin, state: settings.state },
+    { gstin: card.gstin, state: card.billing_state }
+  );
+
   const totals = computeTotals(lines, {
     fuelPct: pricingCard.fuelPct,
     gstRate: settings.gst_rate,
+    supplyType,
   });
 
   return {
+    supplyType,
+    supplyBasis,
     client,
     settings,
     card,
@@ -507,27 +516,36 @@ export function toInvoiceSummary(row) {
 }
 
 export function toInvoiceDetail(row, lines) {
+  // Rows flagged legacy were stored before IGST was supported: their IGST
+  // was always shown as an even CGST/SGST split, so keep showing them so.
+  const legacy = Boolean(row.legacy_gst_display);
   const legacyIgstPaise = Math.round(Number(row.igst || 0) * 100);
   const legacyCgstPaise = Math.floor(legacyIgstPaise / 2);
-  const intra = row.supply_type === 'intra';
+  const supplyType = legacy
+    ? 'intra'
+    : row.supply_type === 'inter'
+      ? 'inter'
+      : 'intra';
 
   return {
     ...toInvoiceSummary(row),
     seller: row.seller,
     billTo: row.bill_to,
     terms: row.terms,
-    supplyType: 'intra',
+    supplyType,
     freightTotal: Number(row.freight_total),
     otherChargesTotal: Number(row.other_charges_total || 0),
     fuelSurchargePct: Number(row.fuel_surcharge_pct),
     fuelSurcharge: Number(row.fuel_surcharge),
     taxableValue: Number(row.taxable_value),
     gstRate: Number(row.gst_rate),
-    cgst: intra ? Number(row.cgst) : legacyCgstPaise / 100,
-    sgst: intra
-      ? Number(row.sgst)
-      : (legacyIgstPaise - legacyCgstPaise) / 100,
-    igst: 0,
+    cgst: legacy && row.supply_type !== 'intra'
+      ? legacyCgstPaise / 100
+      : Number(row.cgst),
+    sgst: legacy && row.supply_type !== 'intra'
+      ? (legacyIgstPaise - legacyCgstPaise) / 100
+      : Number(row.sgst),
+    igst: legacy ? 0 : Number(row.igst || 0),
     roundOff: Number(row.round_off),
     cancelledAt: row.cancelled_at,
     lines: lines.map((line) => ({

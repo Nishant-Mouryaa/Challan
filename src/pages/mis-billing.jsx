@@ -4,7 +4,8 @@ import Link from 'next/link';
 
 import { authenticatedFetch } from '../lib/supabaseClient';
 import InvoiceDocument from '../components/InvoiceDocument';
-import { ZONES, classifyZone } from '../lib/misBilling';
+import WalkinBills from '../components/WalkinBills';
+import { ZONES, classifyZone, computeTotals, toPaise } from '../lib/misBilling';
 import {
   BRUKER_TEMPLATE,
   DEFAULT_SERIES_PRODUCTS,
@@ -63,6 +64,11 @@ const shortDate = (value) => {
   return d && m && y ? `${d}/${m}/${y}` : value;
 };
 
+const todayIso = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(
+    new Date()
+  );
+
 const zoneLabel = Object.fromEntries(ZONES.map((z) => [z.key, z.label]));
 
 function previousMonthRange() {
@@ -115,6 +121,7 @@ const emptyCard = () => ({
 const TABS = [
   { key: 'invoices', label: 'Invoices' },
   { key: 'new', label: 'New invoice' },
+  { key: 'walkin', label: 'Quick bills' },
   { key: 'rates', label: 'Rate cards' },
   { key: 'profile', label: 'Billing profile' },
 ];
@@ -247,9 +254,11 @@ export default function MisBillingPage() {
                       ? 'IV'
                       : item.key === 'new'
                         ? '+'
-                        : item.key === 'rates'
-                          ? 'RC'
-                          : 'BP'}
+                        : item.key === 'walkin'
+                          ? 'QB'
+                          : item.key === 'rates'
+                            ? 'RC'
+                            : 'BP'}
                   </span>
                   <span className={s.sidebarItemText}>{item.label}</span>
                 </button>
@@ -302,6 +311,14 @@ export default function MisBillingPage() {
                     }}
                     onError={reportError}
                     onGoRates={() => switchTab('rates')}
+                  />
+                )}
+
+                {tab === 'walkin' && (
+                  <WalkinBills
+                    profile={profile}
+                    onError={reportError}
+                    onNotice={setNotice}
                   />
                 )}
 
@@ -935,6 +952,7 @@ function NewInvoiceTab({ clients, ratedCount, onCreated, onError, onGoRates }) {
   const [clientId, setClientId] = useState('');
   const [from, setFrom] = useState(defaults.from);
   const [to, setTo] = useState(defaults.to);
+  const [invoiceDate, setInvoiceDate] = useState('');
   const [excluded, setExcluded] = useState([]);
   const [manualLines, setManualLines] = useState([]);
   const [manual, setManual] = useState({
@@ -947,18 +965,38 @@ function NewInvoiceTab({ clients, ratedCount, onCreated, onError, onGoRates }) {
 
   const ratedClients = clients.filter((c) => isRated(c.card));
 
+  // One calculation for page and server: the same computeTotals the API
+  // uses, working in whole paise, so the preview never differs from the
+  // saved invoice by a paisa.
   const calculateTotals = (lines, source) => {
-    const freight = lines.reduce((sum, line) => sum + Number(line.freight || 0), 0);
-    const other = lines.reduce((sum, line) => sum + Number(line.oda || 0) + Number(line.riskSurcharge || 0) + Number(line.misc || 0), 0);
-    const fuel = lines.reduce((sum, line) => sum + (line.fuelApplicable ? Math.round(Number(line.freight || 0) * 100 * (Number(line.fuelPct ?? 30) / 100)) / 100 : 0), 0);
-    const taxable = freight + other + fuel;
-    const gstRate = Number(source.gstRate || 0);
-    const gst = Math.round(taxable * gstRate) / 100;
-    const cgst = Math.floor(gst * 100 / 2) / 100;
-    const sgst = Math.round((gst - cgst) * 100) / 100;
-    const gross = taxable + gst;
-    const total = Math.round(gross);
-    return { freight, otherCharges: other, fuelSurcharge: fuel, taxableValue: taxable, cgst, sgst, roundOff: total - gross, total };
+    const t = computeTotals(
+      lines.map((line) => ({
+        freightPaise: toPaise(line.freight || 0),
+        odaPaise: toPaise(line.oda || 0),
+        riskPaise: toPaise(line.riskSurcharge || 0),
+        miscPaise: toPaise(line.misc || 0),
+        fuelApplicable: Boolean(line.fuelApplicable),
+        fuelPct: source.fuelSurchargePct,
+      })),
+      {
+        fuelPct: source.fuelSurchargePct,
+        gstRate: source.gstRate,
+        supplyType: source.supplyType,
+      }
+    );
+    const r = (paise) => paise / 100;
+
+    return {
+      freight: r(t.freight),
+      otherCharges: r(t.otherCharges),
+      fuelSurcharge: r(t.fuel),
+      taxableValue: r(t.taxable),
+      cgst: r(t.cgst),
+      sgst: r(t.sgst),
+      igst: r(t.igst),
+      roundOff: r(t.roundOff),
+      total: r(t.total),
+    };
   };
 
   const updateLine = (lineKey, field, value) => {
@@ -1006,6 +1044,9 @@ function NewInvoiceTab({ clients, ratedCount, onCreated, onError, onGoRates }) {
       }));
       setPreview(result);
       setExcluded(nextExcluded);
+      // Default the invoice date to the end of the billing period (or
+      // today if the period is still running). It stays editable.
+      setInvoiceDate((current) => current || (to < todayIso() ? to : todayIso()));
     } catch (e) {
       setPreview(null);
       onError(e);
@@ -1030,7 +1071,7 @@ function NewInvoiceTab({ clients, ratedCount, onCreated, onError, onGoRates }) {
     setBusy('create');
     try {
       const result = await requestJson('/api/mis/billing/invoices', sendJson('POST', {
-        clientId, from, to, excludeIds: excluded, manualLines,
+        clientId, from, to, invoiceDate, excludeIds: excluded, manualLines,
         lines: preview.lines,
       }));
       onCreated(result.invoice);
@@ -1057,8 +1098,8 @@ function NewInvoiceTab({ clients, ratedCount, onCreated, onError, onGoRates }) {
         <p className={s.hint}>DTDC shipments are imported automatically. Add Blue Dart, Maruti Logistics, India Post or another courier below. All providers use the selected client's DTDC rate card.</p>
         <div className={s.grid}>
           <label className={s.field}>Client<select value={clientId} onChange={(e) => { setClientId(e.target.value); setPreview(null); setExcluded([]); }}><option value="">Select a client…</option>{ratedClients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-          <label className={s.field}>Booked from<input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPreview(null); }} /></label>
-          <label className={s.field}>Booked to<input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPreview(null); }} /></label>
+          <label className={s.field}>Booked from<input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPreview(null); setInvoiceDate(''); }} /></label>
+          <label className={s.field}>Booked to<input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPreview(null); setInvoiceDate(''); }} /></label>
         </div>
         <form onSubmit={addManual} style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid #e7eaee' }}>
           <h3 style={{ margin: '0 0 10px', fontSize: 14 }}>Add external consignment</h3>
@@ -1098,7 +1139,7 @@ function NewInvoiceTab({ clients, ratedCount, onCreated, onError, onGoRates }) {
       {preview && (
         <section className={s.card}>
           <h2>{preview.client.name}</h2>
-          <p className={s.hint}>{shortDate(from)} to {shortDate(to)} · CGST + SGST · Fuel surcharge {preview.fuelSurchargePct}% (select per consignment) · GST {preview.gstRate}%</p>
+          <p className={s.hint}>{shortDate(from)} to {shortDate(to)} · {preview.supplyType === 'inter' ? 'IGST (inter-state supply)' : 'CGST + SGST (same-state supply)'} · Fuel surcharge {preview.fuelSurchargePct}% (select per consignment) · GST {preview.gstRate}%</p>
           <div className={s.stats}><div className={s.stat}><strong>{preview.lines.length}</strong><span>Consignments</span></div><div className={s.stat}><strong>{preview.counts.alreadyBilled}</strong><span>Already billed</span></div><div className={s.stat}><strong>{preview.counts.unrated}</strong><span>Unable to price</span></div><div className={s.stat}><strong>{preview.counts.unmapped}</strong><span>Unmapped DTDC</span></div></div>
           {preview.unrated.length > 0 && <div className={s.warn}>{preview.unrated.length} DTDC shipment(s) could not be priced and are excluded from this invoice.</div>}
           <label style={{ display: 'flex', alignItems: 'center', gap: 9, margin: '12px 0', fontSize: 13, fontWeight: 600 }}>
@@ -1165,10 +1206,22 @@ function NewInvoiceTab({ clients, ratedCount, onCreated, onError, onGoRates }) {
             <div><span>ODA + RS + Misc</span><span>{inr(t.otherCharges)}</span></div>
             <div><span>Fuel surcharge</span><span>{inr(t.fuelSurcharge)}</span></div>
             <div><span>Taxable value</span><span>{inr(t.taxableValue)}</span></div>
-            <div><span>CGST ({preview.gstRate / 2}%)</span><span>{inr(t.cgst)}</span></div><div><span>SGST ({preview.gstRate / 2}%)</span><span>{inr(t.sgst)}</span></div>
+            {preview.supplyType === 'inter'
+              ? <div><span>IGST ({preview.gstRate}%)</span><span>{inr(t.igst)}</span></div>
+              : <><div><span>CGST ({preview.gstRate / 2}%)</span><span>{inr(t.cgst)}</span></div><div><span>SGST ({preview.gstRate / 2}%)</span><span>{inr(t.sgst)}</span></div></>}
             <div><span>Round off</span><span>{inr(t.roundOff)}</span></div><div className={s.grand}><span>Grand total</span><span>₹ {inr(t.total)}</span></div>
           </div>
-          <div className={s.actions}><button className={s.primary} disabled={Boolean(busy) || !preview.lines.length || preview.lines.some((line) => line.pricingError)} onClick={create}>{busy === 'create' ? 'Creating…' : `Create invoice (${preview.lines.length} consignments)`}</button></div>
+          <div className={s.grid} style={{ marginTop: 16, maxWidth: 520 }}>
+            <label className={s.field}>Invoice date
+              <input type="date" value={invoiceDate} min={to} max={todayIso()} onChange={(e) => setInvoiceDate(e.target.value)} />
+            </label>
+          </div>
+          {preview.lastInvoiceDate && invoiceDate && invoiceDate < preview.lastInvoiceDate && (
+            <div className={s.warn} role="status">
+              The latest invoice is dated {shortDate(preview.lastInvoiceDate)}. This one will carry a later number but an earlier date. Your accountant may want dates to follow the number series.
+            </div>
+          )}
+          <div className={s.actions}><button className={s.primary} disabled={Boolean(busy) || !invoiceDate || invoiceDate > todayIso() || invoiceDate < to || !preview.lines.length || preview.lines.some((line) => line.pricingError)} onClick={create}>{busy === 'create' ? 'Creating…' : `Create invoice (${preview.lines.length} consignments)`}</button></div>
         </section>
       )}
     </>

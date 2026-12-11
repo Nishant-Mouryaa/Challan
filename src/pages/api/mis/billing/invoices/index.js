@@ -23,6 +23,26 @@ const todayInIndia = () =>
     new Date()
   );
 
+// The invoice date is chosen by the person, but it can never be in the
+// future, and a bill cannot be dated before the period it bills for ends.
+function resolveInvoiceDate(value, periodTo) {
+  const today = todayInIndia();
+  const date = optionalDate(value, 'Invoice date') || today;
+
+  if (date > today) {
+    throw apiError(400, 'The invoice date cannot be in the future.');
+  }
+
+  if (periodTo && date < periodTo) {
+    throw apiError(
+      400,
+      'The invoice date cannot be before the end of the billing period.'
+    );
+  }
+
+  return date;
+}
+
 export default withMisWorkspace(
   ['GET', 'POST'],
   async (req, res, { workspaceId, supabase }) => {
@@ -77,15 +97,18 @@ export default withMisWorkspace(
       );
     }
 
+    const invoiceDate = resolveInvoiceDate(body.invoiceDate, to);
+
     const { settings, card, client } = draft;
     const finalLines = applyInvoiceLineEdits(draft, body.lines);
     const totals = computeTotals(finalLines, {
       fuelPct: draft.fuelPct,
       gstRate: settings.gst_rate,
+      supplyType: draft.supplyType,
     });
 
     const header = {
-      supplyType: 'intra',
+      supplyType: draft.supplyType,
       freightTotal: fromPaise(totals.freight),
       otherChargesTotal: fromPaise(totals.otherCharges),
       fuelSurchargePct: draft.fuelPct,
@@ -149,7 +172,7 @@ export default withMisWorkspace(
     const { data, error } = await supabase.rpc('create_mis_invoice', {
       p_workspace_id: workspaceId,
       p_client_id: client.id,
-      p_invoice_date: todayInIndia(),
+      p_invoice_date: invoiceDate,
       p_period_from: from,
       p_period_to: to,
       p_prefix: settings.invoice_prefix,
@@ -163,6 +186,21 @@ export default withMisWorkspace(
         'Some of these consignments were just billed on another invoice. Preview again.'
       );
     }
+
+    const guard = {
+      INVOICE_DATE_IN_FUTURE: 'The invoice date cannot be in the future.',
+      INVOICE_DATE_BEFORE_PERIOD_END:
+        'The invoice date cannot be before the end of the billing period.',
+      TOTAL_MISMATCH:
+        'The invoice figures do not add up. Preview the invoice again.',
+      TAX_DOES_NOT_MATCH_SUPPLY_TYPE:
+        'The tax heads do not match the supply type. Preview the invoice again.',
+    };
+    const guardKey = Object.keys(guard).find((key) =>
+      String(error?.message || '').includes(key)
+    );
+
+    if (guardKey) throw apiError(400, guard[guardKey]);
 
     if (error) throw error;
 
