@@ -40,6 +40,12 @@ const paths = {
       <path d="M9 8h6M9 12h6" />
     </>
   ),
+  shield: (
+    <>
+      <path d="M12 3l7 3v5c0 5-2.8 8.4-7 10-4.2-1.6-7-5-7-10V6z" />
+      <path d="M9 12l2 2 4-4" />
+    </>
+  ),
   settings: (
     <>
       <circle cx="12" cy="12" r="3" />

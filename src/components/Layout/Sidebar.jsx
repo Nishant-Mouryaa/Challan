@@ -74,6 +74,17 @@ const navGroups = [
         href: '/view-weight-sheets',
         match: ['/view-weight-sheets', '/edit-weight-sheet'],
       },
+      {
+        label: 'Insurance declaration',
+        icon: 'shield',
+        href: '/insurance-declaration',
+      },
+      {
+        label: 'Saved declarations',
+        icon: 'files',
+        href: '/view-insurance-declarations',
+        match: ['/view-insurance-declarations', '/edit-insurance-declaration'],
+      },
     ],
   },
   {

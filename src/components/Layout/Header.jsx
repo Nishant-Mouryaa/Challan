@@ -15,6 +15,9 @@ const pageTitles = {
   '/weight-sheet': 'Weight & dimensions sheet',
   '/view-weight-sheets': 'Saved weight sheets',
   '/edit-weight-sheet': 'Edit weight sheet',
+  '/insurance-declaration': 'Insurance declaration',
+  '/view-insurance-declarations': 'Saved insurance declarations',
+  '/edit-insurance-declaration': 'Edit insurance declaration',
   '/settings': 'Business setup',
   '/billing': 'Plans and billing',
 };

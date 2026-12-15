@@ -1,0 +1,349 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import Link from 'next/link';
+import workspace from '../styles/challanWorkspace.module.css';
+import styles from '../styles/insuranceDeclaration.module.css';
+import InsuranceDeclarationPreview from './InsuranceDeclarationPreview';
+import { authenticatedFetch } from '../lib/supabaseClient';
+
+const PRINT_CLASS = 'printing-insurance-declaration';
+
+const emptyGood = () => ({
+  description: '',
+  model: '',
+  quantity: '1',
+  declaredValue: '',
+});
+
+const todayIso = () => {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 10);
+};
+
+const generateDeclarationNo = () => {
+  const date = todayIso().replace(/-/g, '');
+  const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `INS-${date}-${suffix}`;
+};
+
+const baseData = () => ({
+  declarationNo: generateDeclarationNo(),
+  declarationDate: todayIso(),
+  customerName: '',
+  customerPhone: '',
+  cnoteNo: '',
+  bookingDate: todayIso(),
+  origin: '',
+  destination: '',
+  transportMode: 'Surface',
+  packageCount: '',
+  totalWeight: '',
+  premium: '',
+  goods: [emptyGood(), emptyGood(), emptyGood()],
+  acceptTerms: false,
+  customerSignature: '',
+  companySignature: '',
+  staffName: '',
+  signatureDate: todayIso(),
+});
+
+const SignaturePad = ({ label, value, onChange, canvasId }) => {
+  const canvasRef = useRef(null);
+  const drawingRef = useRef(false);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const context = canvas.getContext('2d');
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.lineWidth = 2;
+    context.lineCap = 'round';
+    context.strokeStyle = '#111827';
+
+    if (value) {
+      const image = new Image();
+      image.onload = () => context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      image.src = value;
+    }
+  }, [value]);
+
+  const point = (event) => {
+    const canvas = canvasRef.current;
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (event.clientX - rect.left) * (canvas.width / rect.width),
+      y: (event.clientY - rect.top) * (canvas.height / rect.height),
+    };
+  };
+
+  const start = (event) => {
+    event.preventDefault();
+    drawingRef.current = true;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    const canvas = canvasRef.current;
+    const context = canvas.getContext('2d');
+    const next = point(event);
+    context.beginPath();
+    context.moveTo(next.x, next.y);
+  };
+
+  const move = (event) => {
+    if (!drawingRef.current) return;
+    event.preventDefault();
+    const canvas = canvasRef.current;
+    const context = canvas.getContext('2d');
+    const next = point(event);
+    context.lineTo(next.x, next.y);
+    context.stroke();
+  };
+
+  const stop = (event) => {
+    if (!drawingRef.current) return;
+    drawingRef.current = false;
+    event.currentTarget.releasePointerCapture?.(event.pointerId);
+    onChange(canvasRef.current.toDataURL('image/png'));
+  };
+
+  const clear = () => {
+    const canvas = canvasRef.current;
+    const context = canvas.getContext('2d');
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    onChange('');
+  };
+
+  return (
+    <div className={styles.signatureField}>
+      <div className={styles.signatureLabel}>
+        <label htmlFor={canvasId}>{label}</label>
+        <button type="button" className={styles.clearSignature} onClick={clear}>Clear</button>
+      </div>
+      <canvas
+        id={canvasId}
+        ref={canvasRef}
+        width={560}
+        height={150}
+        onPointerDown={start}
+        onPointerMove={move}
+        onPointerUp={stop}
+        onPointerLeave={stop}
+        aria-label={label}
+      />
+    </div>
+  );
+};
+
+const InsuranceDeclarationForm = ({ initialData = null }) => {
+  const [data, setData] = useState(initialData ? { ...baseData(), ...initialData } : baseData());
+  const [savedId, setSavedId] = useState(initialData?.id || null);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState({ type: '', text: '' });
+  const [portalReady, setPortalReady] = useState(false);
+
+  useEffect(() => {
+    setPortalReady(true);
+  }, []);
+
+  useEffect(() => {
+    const before = () => document.body.classList.add(PRINT_CLASS);
+    const after = () => document.body.classList.remove(PRINT_CLASS);
+    window.addEventListener('beforeprint', before);
+    window.addEventListener('afterprint', after);
+    return () => {
+      window.removeEventListener('beforeprint', before);
+      window.removeEventListener('afterprint', after);
+      after();
+    };
+  }, []);
+
+  const setField = (field, value) => setData((previous) => ({ ...previous, [field]: value }));
+
+  const setGood = (index, field, value) => {
+    setData((previous) => {
+      const goods = previous.goods.slice();
+      goods[index] = { ...goods[index], [field]: value };
+      return { ...previous, goods };
+    });
+  };
+
+  const addGood = () => setData((previous) => ({
+    ...previous,
+    goods: [...previous.goods, emptyGood()],
+  }));
+
+  const removeGood = (index) => setData((previous) => ({
+    ...previous,
+    goods: previous.goods.filter((_, itemIndex) => itemIndex !== index),
+  }));
+
+  const handleSave = async () => {
+    if (!String(data.customerName || '').trim()) {
+      setNotice({ type: 'error', text: 'Enter the customer or sender name.' });
+      return;
+    }
+    if (!String(data.cnoteNo || '').trim()) {
+      setNotice({ type: 'error', text: 'Enter the C/N number.' });
+      return;
+    }
+    if (!data.goods?.some((item) => String(item.description || '').trim())) {
+      setNotice({ type: 'error', text: 'Add at least one goods description.' });
+      return;
+    }
+
+    setSaving(true);
+    setNotice({ type: '', text: '' });
+    try {
+      const response = await authenticatedFetch(
+        savedId ? `/api/insurance-declarations/${savedId}` : '/api/insurance-declarations',
+        {
+          method: savedId ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        }
+      );
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Unable to save this declaration.');
+      setSavedId(result.id);
+      setData((previous) => ({ ...previous, declarationNo: result.declarationNo || previous.declarationNo }));
+      setNotice({
+        type: 'success',
+        text: savedId ? 'Changes saved.' : `Saved declaration ${result.declarationNo || data.declarationNo}.`,
+      });
+    } catch (error) {
+      setNotice({ type: 'error', text: error.message || 'Unable to save this declaration.' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handlePrint = () => {
+    document.body.classList.add(PRINT_CLASS);
+    window.print();
+  };
+
+  const startNew = () => {
+    setSavedId(null);
+    setData(baseData());
+    setNotice({ type: '', text: '' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const totalDeclared = data.goods.reduce(
+    (sum, item) => sum + (Number(item.declaredValue) || 0),
+    0
+  );
+
+  return (
+    <div className={workspace.page}>
+      <header className={workspace.pageHeader}>
+        <div>
+          <div className={workspace.eyebrow}>SHIPMENT INSURANCE</div>
+          <h1>Declaration Form</h1>
+          <p>Record the consignment, declared goods value and signatures, then print or save it.</p>
+        </div>
+        <div className={styles.headerActions}>
+          <Link href="/view-insurance-declarations" className={`${workspace.button} ${workspace.secondaryButton}`}>
+            Saved declarations
+          </Link>
+          <button type="button" className={`${workspace.button} ${workspace.secondaryButton}`} onClick={handleSave} disabled={saving}>
+            {saving ? 'Saving…' : savedId ? 'Save changes' : 'Save'}
+          </button>
+          <button type="button" className={`${workspace.button} ${workspace.primaryButton}`} onClick={handlePrint}>
+            Print declaration
+          </button>
+        </div>
+      </header>
+
+      {notice.text && (
+        <div className={notice.type === 'error' ? workspace.errorAlert : workspace.successAlert} role={notice.type === 'error' ? 'alert' : 'status'}>
+          {notice.text}
+          {notice.type === 'success' && (
+            <button type="button" className={styles.linkButton} onClick={startNew}>Start new declaration</button>
+          )}
+        </div>
+      )}
+
+      <div className={styles.layout}>
+        <div className={styles.formColumn}>
+          <section className={styles.card}>
+            <h2>Declaration &amp; customer</h2>
+            <div className={styles.grid}>
+              <label><span>Declaration no.</span><input value={data.declarationNo} onChange={(e) => setField('declarationNo', e.target.value)} /></label>
+              <label><span>Declaration date</span><input type="date" value={data.declarationDate} onChange={(e) => setField('declarationDate', e.target.value)} /></label>
+              <label><span>Customer / sender name *</span><input value={data.customerName} onChange={(e) => setField('customerName', e.target.value)} /></label>
+              <label><span>Mobile / phone</span><input value={data.customerPhone} onChange={(e) => setField('customerPhone', e.target.value)} /></label>
+            </div>
+          </section>
+
+          <section className={styles.card}>
+            <h2>Shipment details</h2>
+            <div className={styles.grid}>
+              <label><span>C/N / consignment no. *</span><input value={data.cnoteNo} onChange={(e) => setField('cnoteNo', e.target.value)} /></label>
+              <label><span>Booking date</span><input type="date" value={data.bookingDate} onChange={(e) => setField('bookingDate', e.target.value)} /></label>
+              <label><span>Origin</span><input value={data.origin} onChange={(e) => setField('origin', e.target.value)} /></label>
+              <label><span>Destination</span><input value={data.destination} onChange={(e) => setField('destination', e.target.value)} /></label>
+              <label><span>Mode of transport</span><select value={data.transportMode} onChange={(e) => setField('transportMode', e.target.value)}><option>Surface</option><option>Air</option><option>Express</option><option>Train</option><option>Sea</option></select></label>
+              <label><span>No. of packages</span><input inputMode="numeric" value={data.packageCount} onChange={(e) => setField('packageCount', e.target.value)} /></label>
+              <label><span>Total weight (kg)</span><input inputMode="decimal" value={data.totalWeight} onChange={(e) => setField('totalWeight', e.target.value)} /></label>
+              <label><span>Insurance premium (₹)</span><input inputMode="decimal" value={data.premium} onChange={(e) => setField('premium', e.target.value)} /></label>
+            </div>
+          </section>
+
+          <section className={styles.card}>
+            <div className={styles.cardHeader}>
+              <h2>Goods details</h2>
+              <button type="button" className={styles.addButton} onClick={addGood}>+ Add goods row</button>
+            </div>
+            <div className={styles.goodsEditor}>
+              {data.goods.map((item, index) => (
+                <div className={styles.goodRow} key={index}>
+                  <label><span>Description *</span><input value={item.description} onChange={(e) => setGood(index, 'description', e.target.value)} placeholder="Laptop, phone, equipment…" /></label>
+                  <label><span>Make / model / serial no.</span><input value={item.model} onChange={(e) => setGood(index, 'model', e.target.value)} /></label>
+                  <label><span>Qty.</span><input inputMode="numeric" value={item.quantity} onChange={(e) => setGood(index, 'quantity', e.target.value)} /></label>
+                  <label><span>Declared value (₹)</span><input inputMode="decimal" value={item.declaredValue} onChange={(e) => setGood(index, 'declaredValue', e.target.value)} /></label>
+                  <button type="button" className={styles.removeRow} onClick={() => removeGood(index)} disabled={data.goods.length === 1} aria-label={`Remove goods row ${index + 1}`}>×</button>
+                </div>
+              ))}
+            </div>
+            <div className={styles.totalValue}>Total declared value: <strong>₹ {totalDeclared.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</strong></div>
+          </section>
+
+          <section className={styles.card}>
+            <h2>Declaration and signatures</h2>
+            <label className={styles.acceptBox}>
+              <input type="checkbox" checked={data.acceptTerms} onChange={(e) => setField('acceptTerms', e.target.checked)} />
+              <span>The customer confirms the declared value and goods details are accurate.</span>
+            </label>
+            <div className={styles.signatureGrid}>
+              <SignaturePad label="Customer / sender signature" canvasId="customer-signature" value={data.customerSignature} onChange={(value) => setField('customerSignature', value)} />
+              <div>
+                <label className={styles.staffField}><span>Prepared / signed by</span><input value={data.staffName} onChange={(e) => setField('staffName', e.target.value)} /></label>
+                <SignaturePad label="Carrier / office signature" canvasId="company-signature" value={data.companySignature} onChange={(value) => setField('companySignature', value)} />
+              </div>
+            </div>
+            <label className={styles.dateField}><span>Signature date</span><input type="date" value={data.signatureDate} onChange={(e) => setField('signatureDate', e.target.value)} /></label>
+          </section>
+        </div>
+
+        <aside className={styles.previewColumn}>
+          <div className={styles.previewSticky}>
+            <h2>Print preview</h2>
+            <div className={styles.previewFrame}>
+              <InsuranceDeclarationPreview data={data} />
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      {portalReady &&
+        createPortal(
+          <div className={styles.printPortal}>
+            <InsuranceDeclarationPreview data={data} forPrint />
+          </div>,
+          document.body
+        )}
+    </div>
+  );
+};
+
+export default InsuranceDeclarationForm;

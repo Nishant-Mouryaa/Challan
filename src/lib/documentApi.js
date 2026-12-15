@@ -34,6 +34,21 @@ const documentConfig = {
           data.rows.length
       ),
   },
+  insurance_declaration: {
+    label: 'Insurance declaration',
+    number: (data) => data.declarationNo,
+    date: (data) => data.declarationDate,
+    party: (data) => data.customerName,
+    isValid: (data) =>
+      Boolean(
+        data.declarationNo &&
+          data.declarationDate &&
+          String(data.customerName || '').trim() &&
+          String(data.cnoteNo || '').trim() &&
+          Array.isArray(data.goods) &&
+          data.goods.length
+      ),
+  },
 };
 
 const recordColumns =
