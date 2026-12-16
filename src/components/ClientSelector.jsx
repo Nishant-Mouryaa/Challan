@@ -6,6 +6,7 @@ const ClientSelector = ({
   onSelect,
   selectedClientId,
   onClientsLoaded = () => {},
+  label = 'Select Receiver (or Add Custom)',
   refreshKey = 0, // bump this number to reload the client list (e.g. after saving a new client)
 }) => {
   const [clients, setClients] = useState([]);
@@ -56,7 +57,7 @@ const ClientSelector = ({
 
   return (
     <div className={styles.formControl}>
-      <label>Select Receiver (or Add Custom)</label>
+      <label>{label}</label>
       {loadError && (
         <div className={styles.error} role="alert">
           {loadError}. You can still fill in the receiver details manually below.

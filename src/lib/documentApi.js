@@ -34,6 +34,19 @@ const documentConfig = {
           data.rows.length
       ),
   },
+  quotation: {
+    label: 'Quotation',
+    number: (data) => data.quotationNo,
+    date: (data) => data.date,
+    party: (data) => data.toCompany,
+    isValid: (data) =>
+      Boolean(
+        data.quotationNo &&
+          String(data.toCompany || '').trim() &&
+          Array.isArray(data.rateSections) &&
+          data.rateSections.length
+      ),
+  },
   insurance_declaration: {
     label: 'Insurance declaration',
     number: (data) => data.declarationNo,

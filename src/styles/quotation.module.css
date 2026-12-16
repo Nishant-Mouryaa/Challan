@@ -1,0 +1,364 @@
+.headerActions,
+.cardHeader,
+.itemHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.headerActions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.linkButton {
+  margin-left: 8px;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(380px, 560px);
+  gap: 18px;
+  align-items: start;
+}
+
+.formColumn {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.card {
+  min-width: 0;
+  padding: 20px;
+  background: #fff;
+  border: 1px solid var(--color-border-light, #e7eaee);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.025);
+}
+
+.card h2,
+.previewSticky h2 {
+  margin: 0 0 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-border-light, #e7eaee);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.cardHeader h2 {
+  flex: 1;
+  margin-bottom: 16px;
+}
+
+.hint {
+  margin: -6px 0 14px;
+  color: var(--color-text-secondary, #5a6270);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--color-text-secondary, #5a6270);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.field input,
+.field select,
+.field textarea,
+.cellInput,
+.itemBox textarea,
+.itemBox input {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 11px;
+  color: var(--color-text-primary, #1b1f27);
+  background: #fff;
+  border: 1px solid var(--color-border-default, #d5d9df);
+  border-radius: 7px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.field textarea,
+.itemBox textarea {
+  min-height: 76px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus,
+.cellInput:focus,
+.itemBox textarea:focus,
+.itemBox input:focus {
+  outline: 2px solid rgba(196, 30, 58, 0.18);
+  border-color: var(--color-red-primary, #c41e3a);
+}
+
+.subLabel {
+  margin: 0 0 6px;
+  color: var(--color-text-secondary, #5a6270);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  background: var(--color-gray-50, #f8f9fa);
+  border: 1px solid var(--color-border-light, #e7eaee);
+  border-radius: 9px;
+  color: var(--color-text-primary, #1b1f27);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.toggle input {
+  width: 17px;
+  height: 17px;
+  margin-top: 1px;
+  accent-color: var(--color-red-primary, #c41e3a);
+}
+
+.toggle small {
+  display: block;
+  color: var(--color-text-secondary, #5a6270);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+
+.details {
+  margin-top: 12px;
+  border: 1px solid var(--color-border-light, #e7eaee);
+  border-radius: 9px;
+}
+
+.details > summary {
+  padding: 11px 13px;
+  color: var(--color-text-primary, #1b1f27);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.details[open] > summary {
+  border-bottom: 1px solid var(--color-border-light, #e7eaee);
+}
+
+.detailsBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 13px;
+}
+
+.itemBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid var(--color-border-light, #e7eaee);
+  border-radius: 9px;
+}
+
+.itemHead {
+  color: var(--color-text-secondary, #5a6270);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sectionBox {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  background: var(--color-gray-50, #f8f9fa);
+  border: 1px solid var(--color-border-light, #e7eaee);
+  border-radius: 10px;
+}
+
+.sectionActions {
+  display: flex;
+  gap: 6px;
+}
+
+.smallButton,
+.addButton {
+  min-height: 32px;
+  padding: 5px 10px;
+  color: var(--color-text-primary, #1b1f27);
+  background: #fff;
+  border: 1px solid var(--color-border-default, #d5d9df);
+  border-radius: 7px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.smallButton:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.addButton {
+  color: var(--color-red-primary, #c41e3a);
+}
+
+.dangerButton {
+  color: #7f1325;
+}
+
+.addRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.tableScroller {
+  overflow-x: auto;
+}
+
+.tableEditor {
+  display: grid;
+  gap: 6px;
+  min-width: 440px;
+  align-items: center;
+}
+
+.tableEditor .cellInput {
+  min-height: 36px;
+  padding: 6px 9px;
+}
+
+.headCell {
+  font-weight: 700;
+  background: #eceff3;
+}
+
+.rateRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 34px;
+  gap: 8px;
+  align-items: center;
+}
+
+.removeRow {
+  width: 34px;
+  min-height: 34px;
+  padding: 0;
+  color: #7f1325;
+  background: #fff;
+  border: 1px solid var(--color-border-default, #d5d9df);
+  border-radius: 7px;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.removeRow:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.previewColumn {
+  min-width: 0;
+  align-self: stretch; /* full height, so the sticky preview has room to follow the scroll */
+}
+
+.previewSticky {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  padding: 16px;
+  overflow: auto;
+  background: var(--color-gray-100, #eef0f3);
+  border: 1px solid var(--color-border-light, #e7eaee);
+  border-radius: 12px;
+}
+
+.previewSticky h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.previewSticky h2 span {
+  color: var(--color-text-secondary, #5a6270);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.previewOuter {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+/* The copy used for PDF export and printing. Off-screen on screen. */
+.exportPortal {
+  position: fixed;
+  top: 0;
+  left: -100000px;
+  pointer-events: none;
+}
+
+@media (max-width: 1180px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .previewSticky {
+    position: static;
+    max-height: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .grid,
+  .grid3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

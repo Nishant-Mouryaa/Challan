@@ -61,6 +61,22 @@ const navGroups = [
     ],
   },
   {
+    label: 'Quotations',
+    items: [
+      {
+        label: 'New quotation',
+        icon: 'file-plus',
+        href: '/quotation',
+      },
+      {
+        label: 'Saved quotations',
+        icon: 'files',
+        href: '/view-quotations',
+        match: ['/view-quotations', '/edit-quotation'],
+      },
+    ],
+  },
+  {
     label: 'Shipment tools',
     items: [
       {

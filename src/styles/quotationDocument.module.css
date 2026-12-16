@@ -1,0 +1,321 @@
+/* A4 quotation document. Every page is exactly 210mm x 297mm so that the
+   on-screen preview, the printout and the downloaded PDF all match. */
+
+.root {
+  --qx: 16mm; /* left / right page margin */
+  display: flex;
+  flex-direction: column;
+  gap: 8mm;
+  width: 210mm;
+  color: #1a1a1a;
+  font-family: Arial, 'Liberation Sans', Helvetica, sans-serif;
+  font-size: 9.6pt;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.root *,
+.root *::before,
+.root *::after {
+  box-sizing: border-box;
+}
+
+.page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 210mm;
+  height: 297mm;
+  overflow: hidden;
+  background: #fff;
+}
+
+.screenPage {
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.18), 0 8px 24px rgba(16, 24, 40, 0.08);
+}
+
+.header {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: flex-end;
+  height: 30mm;
+  padding: 9mm var(--qx) 0;
+}
+
+.logo {
+  display: block;
+  width: 50mm;
+  height: auto;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  padding: 4mm var(--qx) 5mm;
+  overflow: hidden;
+}
+
+.block {
+  display: flow-root;
+  padding-bottom: 3.6mm;
+}
+
+.footer {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8mm;
+  margin: 0 var(--qx);
+  padding: 2.6mm 0 8mm;
+  border-top: 0.25mm solid #a3a3a3;
+  color: #6b6b6b;
+  font-size: 7.1pt;
+  line-height: 1.45;
+}
+
+.footerText {
+  text-align: right;
+  white-space: pre-line;
+}
+
+.pageNo {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* hidden machinery used to measure blocks and split them into pages */
+.hidden {
+  position: absolute;
+  top: 0;
+  left: -100000px;
+  width: 210mm;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.measure {
+  width: calc(210mm - 2 * var(--qx));
+}
+
+/* ---------- letter ---------- */
+
+.toRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 10mm;
+  font-family: 'Times New Roman', 'Liberation Serif', Times, serif;
+  font-size: 10.5pt;
+  line-height: 1.45;
+}
+
+.toLabel {
+  margin-bottom: 0.4mm;
+}
+
+.toLines {
+  white-space: pre-line;
+}
+
+.dateBlock {
+  flex: none;
+  text-align: right;
+}
+
+.ref {
+  margin-top: 0.8mm;
+  color: #6b6b6b;
+  font-family: Arial, 'Liberation Sans', Helvetica, sans-serif;
+  font-size: 7.6pt;
+  letter-spacing: 0.02em;
+}
+
+.paragraph {
+  margin: 0;
+  text-align: justify;
+  white-space: pre-line;
+}
+
+.profile {
+  margin: 0;
+  font-style: italic;
+  font-size: 9pt;
+  line-height: 1.55;
+  text-align: justify;
+}
+
+.profileTitle {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.signature {
+  font-family: 'Times New Roman', 'Liberation Serif', Times, serif;
+  font-size: 10.5pt;
+  line-height: 1.45;
+}
+
+.signatureGap {
+  height: 2.5mm;
+}
+
+/* ---------- rate offer ---------- */
+
+.offerTitle {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8mm;
+  padding-bottom: 2mm;
+  border-bottom: 0.5mm solid #1a1a1a;
+}
+
+.offerTitle strong {
+  font-size: 12.5pt;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.offerTitle span {
+  color: #555;
+  font-size: 8.4pt;
+  text-align: right;
+}
+
+.slabTable,
+.rateTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9.6pt;
+}
+
+.rateTable {
+  max-width: 128mm;
+}
+
+.slabTable th,
+.slabTable td,
+.rateTable th,
+.rateTable td {
+  padding: 1.5mm 2.8mm;
+  border: 0.25mm solid #6f6f6f;
+  line-height: 1.35;
+}
+
+.slabTable th,
+.rateTable th {
+  background: #eceff3;
+  font-weight: 700;
+}
+
+.slabTable th:not(:first-child),
+.slabTable td:not(:first-child),
+.rateTable td:last-child,
+.rateTable th:last-child {
+  text-align: center;
+}
+
+.slabTable td:first-child,
+.rateTable td:first-child {
+  font-weight: 600;
+}
+
+.rateTable th:last-child {
+  font-weight: 600;
+}
+
+.banner {
+  max-width: 128mm;
+  padding: 1.4mm 4mm;
+  background: #ffe600;
+  font-size: 9.8pt;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* ---------- notes & terms ---------- */
+
+.heading {
+  margin: 0;
+  font-size: 10.5pt;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 1.2mm;
+  text-transform: uppercase;
+}
+
+.notes,
+.term {
+  display: flex;
+  gap: 2.6mm;
+  margin: 0;
+}
+
+.notes {
+  flex-direction: column;
+  gap: 1.8mm;
+  font-size: 9.6pt;
+}
+
+.noteRow {
+  display: flex;
+  gap: 2.6mm;
+}
+
+.num {
+  flex: none;
+  min-width: 6.2mm;
+  font-weight: 700;
+}
+
+.noteText,
+.termText {
+  min-width: 0;
+  white-space: pre-line;
+}
+
+.noteText {
+  font-weight: 600;
+}
+
+.term {
+  font-size: 8.7pt;
+  line-height: 1.5;
+}
+
+.termText {
+  text-align: justify;
+}
+
+.thanks {
+  margin-top: 2mm;
+  font-family: 'Times New Roman', 'Liberation Serif', Times, serif;
+  font-size: 10.5pt;
+  line-height: 1.5;
+}
+
+@media print {
+  .root {
+    gap: 0;
+  }
+
+  .page {
+    break-after: page;
+    page-break-after: always;
+    box-shadow: none;
+  }
+
+  .page:last-of-type {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .hidden {
+    display: none !important;
+  }
+}

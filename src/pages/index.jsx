@@ -52,6 +52,25 @@ const invoiceActions = [
   },
 ];
 
+const quotationActions = [
+  {
+    icon: 'file-plus',
+    title: 'New quotation',
+    description: 'Make a rate offer for a new client, then save it or download it as PDF.',
+    href: '/quotation',
+    buttonText: 'Create',
+    variant: 'primary',
+  },
+  {
+    icon: 'files',
+    title: 'Saved quotations',
+    description: 'Reopen, edit, copy for another client, or download as PDF.',
+    href: '/view-quotations',
+    buttonText: 'View',
+    variant: 'secondary',
+  },
+];
+
 export default function Home() {
   const [stats, setStats] = useState(null);
   const [statsError, setStatsError] = useState('');
@@ -145,6 +164,17 @@ export default function Home() {
           </h3>
           <div className={layoutStyles.actionList}>
             {invoiceActions.map((action) => (
+              <FeatureCard key={action.href} {...action} />
+            ))}
+          </div>
+        </section>
+
+        <section className={layoutStyles.panel} aria-labelledby="quotations-heading">
+          <h3 id="quotations-heading" className={layoutStyles.panelTitle}>
+            Quotations
+          </h3>
+          <div className={layoutStyles.actionList}>
+            {quotationActions.map((action) => (
               <FeatureCard key={action.href} {...action} />
             ))}
           </div>

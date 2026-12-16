@@ -147,3 +147,29 @@
     display: block !important;
   }
 }
+
+/* Quotation: print only the A4 pages (rendered in a portal outside #__next). */
+@media print {
+  @page quotation {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  body.printing-quotation {
+    width: auto;
+    height: auto;
+    background: #fff;
+    page: quotation;
+  }
+
+  body.printing-quotation #__next {
+    display: none !important;
+  }
+
+  body.printing-quotation .quotation-portal {
+    display: block !important;
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+  }
+}
