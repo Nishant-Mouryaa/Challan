@@ -542,7 +542,7 @@
 }
 
 .signatureBox {
-  min-height: 35mm;
+  min-height: 48mm;
   padding-top: 2mm;
   border-bottom: 1px solid #111;
   font-size: 8.5pt;
@@ -552,9 +552,21 @@
 .signatureBox img {
   display: block;
   width: 55mm;
-  height: 20mm;
+  height: 14mm;
   margin: 0 auto;
   object-fit: contain;
+}
+
+.physicalSignatureSpace {
+  display: flex;
+  height: 18mm;
+  align-items: flex-end;
+  justify-content: center;
+  margin: 1mm 8mm 0;
+  padding-bottom: 1mm;
+  border-bottom: 1px solid #111;
+  color: #777;
+  font-size: 7.5pt;
 }
 
 .signatureName {

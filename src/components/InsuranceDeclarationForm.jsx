@@ -52,6 +52,32 @@ const baseData = () => ({
   signatureDate: todayIso(),
 });
 
+const blankData = () => ({
+  ...baseData(),
+  declarationNo: '',
+  declarationDate: '',
+  customerName: '',
+  customerPhone: '',
+  cnoteNo: '',
+  bookingDate: '',
+  origin: '',
+  destination: '',
+  transportMode: '',
+  packageCount: '',
+  totalWeight: '',
+  insuranceStatus: '',
+  premium: '',
+  invoiceReference: '',
+  specialHandling: '',
+  remarks: '',
+  goods: [emptyGood(), emptyGood(), emptyGood()],
+  acceptTerms: false,
+  customerSignature: '',
+  companySignature: '',
+  staffName: '',
+  signatureDate: '',
+});
+
 const SignaturePad = ({ label, value, onChange, canvasId }) => {
   const canvasRef = useRef(null);
   const drawingRef = useRef(false);
@@ -119,7 +145,7 @@ const SignaturePad = ({ label, value, onChange, canvasId }) => {
   return (
     <div className={styles.signatureField}>
       <div className={styles.signatureLabel}>
-        <label htmlFor={canvasId}>{label}</label>
+        <label htmlFor={canvasId}>{label} (optional)</label>
         <button type="button" className={styles.clearSignature} onClick={clear}>Clear</button>
       </div>
       <canvas
@@ -151,6 +177,7 @@ const InsuranceDeclarationForm = ({ initialData = null }) => {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState({ type: '', text: '' });
   const [portalReady, setPortalReady] = useState(false);
+  const [printBlank, setPrintBlank] = useState(false);
 
   useEffect(() => {
     setPortalReady(true);
@@ -158,7 +185,10 @@ const InsuranceDeclarationForm = ({ initialData = null }) => {
 
   useEffect(() => {
     const before = () => document.body.classList.add(PRINT_CLASS);
-    const after = () => document.body.classList.remove(PRINT_CLASS);
+    const after = () => {
+      document.body.classList.remove(PRINT_CLASS);
+      setPrintBlank(false);
+    };
     window.addEventListener('beforeprint', before);
     window.addEventListener('afterprint', after);
     return () => {
@@ -235,8 +265,15 @@ const InsuranceDeclarationForm = ({ initialData = null }) => {
   };
 
   const handlePrint = () => {
+    setPrintBlank(false);
     document.body.classList.add(PRINT_CLASS);
-    window.print();
+    setTimeout(() => window.print(), 0);
+  };
+
+  const handlePrintBlank = () => {
+    setPrintBlank(true);
+    document.body.classList.add(PRINT_CLASS);
+    setTimeout(() => window.print(), 100);
   };
 
   const startNew = () => {
@@ -268,6 +305,9 @@ const InsuranceDeclarationForm = ({ initialData = null }) => {
           </button>
           <button type="button" className={`${workspace.button} ${workspace.primaryButton}`} onClick={handlePrint}>
             Print declaration
+          </button>
+          <button type="button" className={`${workspace.button} ${workspace.secondaryButton}`} onClick={handlePrintBlank}>
+            Print blank form
           </button>
         </div>
       </header>
@@ -373,10 +413,10 @@ const InsuranceDeclarationForm = ({ initialData = null }) => {
               <span>The customer confirms the declared value and goods details are accurate.</span>
             </label>
             <div className={styles.signatureGrid}>
-              <SignaturePad label="Customer / sender signature" canvasId="customer-signature" value={data.customerSignature} onChange={(value) => setField('customerSignature', value)} />
+              <SignaturePad label="Customer / sender digital signature" canvasId="customer-signature" value={data.customerSignature} onChange={(value) => setField('customerSignature', value)} />
               <div>
                 <label className={styles.staffField}><span>Prepared / signed by</span><input value={data.staffName} onChange={(e) => setField('staffName', e.target.value)} /></label>
-                <SignaturePad label="Carrier / office signature" canvasId="company-signature" value={data.companySignature} onChange={(value) => setField('companySignature', value)} />
+                <SignaturePad label="Carrier / office digital signature" canvasId="company-signature" value={data.companySignature} onChange={(value) => setField('companySignature', value)} />
               </div>
             </div>
             <label className={styles.dateField}><span>Signature date</span><input type="date" value={data.signatureDate} onChange={(e) => setField('signatureDate', e.target.value)} /></label>
@@ -396,7 +436,7 @@ const InsuranceDeclarationForm = ({ initialData = null }) => {
       {portalReady &&
         createPortal(
           <div className={styles.printPortal}>
-            <InsuranceDeclarationPreview data={data} forPrint />
+            <InsuranceDeclarationPreview data={printBlank ? blankData() : data} forPrint />
           </div>,
           document.body
         )}

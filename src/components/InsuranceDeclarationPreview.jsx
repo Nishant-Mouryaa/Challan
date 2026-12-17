@@ -45,16 +45,20 @@ const InsuranceDeclarationPreview = ({ data, forPrint = false }) => {
         <h2>2. Insurance option</h2>
         <div className={styles.insuranceSummary}>
           <div><span>Status</span><strong className={data.insuranceStatus === 'insured' ? styles.summaryInsured : styles.summaryNotInsured}>
-            {data.insuranceStatus === 'insured' ? 'INSURED' : 'NOT INSURED'}
+            {data.insuranceStatus === 'insured'
+              ? 'INSURED'
+              : data.insuranceStatus === 'not_insured'
+                ? 'NOT INSURED'
+                : '____________'}
           </strong></div>
           {data.insuranceStatus === 'insured' ? (
             <>
               <div><span>Premium (₹)</span><strong>{valueText(data.premium)}</strong></div>
               {data.specialHandling && <div className={styles.summaryWide}><span>Special handling</span><strong>{data.specialHandling}</strong></div>}
             </>
-          ) : (
+          ) : data.insuranceStatus === 'not_insured' ? (
             <div className={styles.summaryWide}><span>Customer choice</span><strong>Customer declined insurance coverage.</strong></div>
-          )}
+          ) : <div className={styles.summaryWide}><span>Customer choice</span><strong>☐ Insured &nbsp;&nbsp; ☐ Not insured</strong></div>}
         </div>
       </section>
 
@@ -98,7 +102,9 @@ const InsuranceDeclarationPreview = ({ data, forPrint = false }) => {
           declared is the actual value of the goods being consigned and that the goods have been
           properly packed for transportation. {data.insuranceStatus === 'insured'
             ? 'I/We understand that insurance cover is subject to acceptance, policy terms and proof of loss or damage.'
-            : 'I/We confirm that insurance was offered and declined by the customer.'} I/We authorise
+            : data.insuranceStatus === 'not_insured'
+              ? 'I/We confirm that insurance was offered and declined by the customer.'
+              : 'Insurance choice: ☐ Insured  ☐ Not insured.'} I/We authorise
           the carrier to record this declaration with the booking.
         </p>
         {data.remarks && <div className={styles.remarksPrint}><strong>Additional remarks:</strong> {data.remarks}</div>}
@@ -112,13 +118,15 @@ const InsuranceDeclarationPreview = ({ data, forPrint = false }) => {
         <div className={styles.signatureBox}>
           {data.customerSignature && <img src={data.customerSignature} alt="Customer signature" />}
           <div className={styles.signatureName}>{data.customerName}</div>
-          <div className={styles.signatureLine}>Customer / Sender Signature</div>
+          <div className={styles.physicalSignatureSpace}>Physical signature</div>
+          <div className={styles.signatureLine}>Customer / Sender</div>
           <div>Date: {data.signatureDate}</div>
         </div>
         <div className={styles.signatureBox}>
           {data.companySignature && <img src={data.companySignature} alt="Carrier/office signature" />}
           <div className={styles.signatureName}>{data.staffName}</div>
-          <div className={styles.signatureLine}>Carrier / Office Signature</div>
+          <div className={styles.physicalSignatureSpace}>Physical signature</div>
+          <div className={styles.signatureLine}>Carrier / Office</div>
           <div>Date: {data.signatureDate}</div>
         </div>
       </section>
