@@ -2,13 +2,14 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import styles from '../styles/insuranceDeclaration.module.css';
 
 const valueText = (value) => {
+  if (value === null || value === undefined || String(value).trim() === '') return '';
   const number = Number(value);
   return Number.isFinite(number) ? number.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '';
 };
 
 const PAPER_WIDTH_PX = (210 / 25.4) * 96;
 
-const InsuranceDeclarationPreview = ({ data, forPrint = false }) => {
+const InsuranceDeclarationPreview = ({ data, forPrint = false, isBlank = false }) => {
   const goods = data.goods || [];
   const total = goods.reduce((sum, item) => sum + (Number(item.declaredValue) || 0), 0);
   const scalerRef = useRef(null);
@@ -116,7 +117,7 @@ const InsuranceDeclarationPreview = ({ data, forPrint = false }) => {
             ))}
             <tr className={styles.totalRow}>
               <td colSpan={4}>TOTAL DECLARED VALUE</td>
-              <td>₹ {valueText(total)}</td>
+              <td>{isBlank ? '' : `₹ ${valueText(total)}`}</td>
             </tr>
           </tbody>
         </table>

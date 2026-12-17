@@ -460,7 +460,7 @@ const InsuranceDeclarationForm = ({ initialData = null }) => {
       {portalReady &&
         createPortal(
           <div className={styles.printPortal}>
-            <InsuranceDeclarationPreview data={printBlank ? blankData() : data} forPrint />
+            <InsuranceDeclarationPreview data={printBlank ? blankData() : data} forPrint isBlank={printBlank} />
           </div>,
           document.body
         )}
