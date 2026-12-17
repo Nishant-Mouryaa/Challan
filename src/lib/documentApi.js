@@ -58,6 +58,7 @@ const documentConfig = {
           data.declarationDate &&
           String(data.customerName || '').trim() &&
           String(data.cnoteNo || '').trim() &&
+          ['insured', 'not_insured'].includes(data.insuranceStatus) &&
           Array.isArray(data.goods) &&
           data.goods.length
       ),

@@ -39,7 +39,11 @@ const baseData = () => ({
   transportMode: 'Surface',
   packageCount: '',
   totalWeight: '',
+  insuranceStatus: 'not_insured',
   premium: '',
+  invoiceReference: '',
+  specialHandling: '',
+  remarks: '',
   goods: [emptyGood(), emptyGood(), emptyGood()],
   acceptTerms: false,
   customerSignature: '',
@@ -134,7 +138,15 @@ const SignaturePad = ({ label, value, onChange, canvasId }) => {
 };
 
 const InsuranceDeclarationForm = ({ initialData = null }) => {
-  const [data, setData] = useState(initialData ? { ...baseData(), ...initialData } : baseData());
+  const [data, setData] = useState(() => {
+    if (!initialData) return baseData();
+    const merged = { ...baseData(), ...initialData };
+    if (!initialData.insuranceStatus) {
+      merged.insuranceStatus = initialData.premium ? 'insured' : 'not_insured';
+    }
+    if (merged.insuranceStatus !== 'insured') merged.premium = '';
+    return merged;
+  });
   const [savedId, setSavedId] = useState(initialData?.id || null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState({ type: '', text: '' });
@@ -157,6 +169,12 @@ const InsuranceDeclarationForm = ({ initialData = null }) => {
   }, []);
 
   const setField = (field, value) => setData((previous) => ({ ...previous, [field]: value }));
+
+  const setInsuranceStatus = (status) => setData((previous) => ({
+    ...previous,
+    insuranceStatus: status,
+    ...(status === 'not_insured' ? { premium: '' } : {}),
+  }));
 
   const setGood = (index, field, value) => {
     setData((previous) => {
@@ -285,8 +303,43 @@ const InsuranceDeclarationForm = ({ initialData = null }) => {
               <label><span>Mode of transport</span><select value={data.transportMode} onChange={(e) => setField('transportMode', e.target.value)}><option>Surface</option><option>Air</option><option>Express</option><option>Train</option><option>Sea</option></select></label>
               <label><span>No. of packages</span><input inputMode="numeric" value={data.packageCount} onChange={(e) => setField('packageCount', e.target.value)} /></label>
               <label><span>Total weight (kg)</span><input inputMode="decimal" value={data.totalWeight} onChange={(e) => setField('totalWeight', e.target.value)} /></label>
-              <label><span>Insurance premium (₹)</span><input inputMode="decimal" value={data.premium} onChange={(e) => setField('premium', e.target.value)} /></label>
+              <label><span>Invoice / purchase reference</span><input value={data.invoiceReference} onChange={(e) => setField('invoiceReference', e.target.value)} placeholder="Invoice, bill or purchase proof ref." /></label>
             </div>
+          </section>
+
+          <section className={`${styles.card} ${styles.insuranceCard}`}>
+            <div className={styles.insuranceHeading}>
+              <div>
+                <h2>Insurance option</h2>
+                <p>Ask the customer whether they want insurance for this shipment.</p>
+              </div>
+              <span className={`${styles.statusBadge} ${data.insuranceStatus === 'insured' ? styles.statusInsured : styles.statusNotInsured}`}>
+                {data.insuranceStatus === 'insured' ? 'Insured' : 'Not insured'}
+              </span>
+            </div>
+            <div className={styles.insuranceChoices} role="radiogroup" aria-label="Insurance option">
+              <label className={`${styles.insuranceChoice} ${data.insuranceStatus === 'insured' ? styles.choiceActive : ''}`}>
+                <input type="radio" name="insuranceStatus" checked={data.insuranceStatus === 'insured'} onChange={() => setInsuranceStatus('insured')} />
+                <span><strong>Yes, insure this shipment</strong><small>Insurance details and premium will be recorded.</small></span>
+              </label>
+              <label className={`${styles.insuranceChoice} ${data.insuranceStatus === 'not_insured' ? styles.choiceActive : ''}`}>
+                <input type="radio" name="insuranceStatus" checked={data.insuranceStatus === 'not_insured'} onChange={() => setInsuranceStatus('not_insured')} />
+                <span><strong>No, do not insure</strong><small>Premium and insured coverage fields will be left out.</small></span>
+              </label>
+            </div>
+
+            {data.insuranceStatus === 'insured' ? (
+              <div className={styles.insuredFields}>
+                <div className={styles.grid}>
+                  <label><span>Insurance premium (₹)</span><input inputMode="decimal" value={data.premium} onChange={(e) => setField('premium', e.target.value)} /></label>
+                </div>
+                <label className={styles.fullField}><span>Special handling or high-risk notes</span><textarea rows={3} value={data.specialHandling} onChange={(e) => setField('specialHandling', e.target.value)} placeholder="Fragile item, battery, sensitive equipment…" /></label>
+              </div>
+            ) : (
+              <div className={styles.noInsuranceNote}>
+                No insurance premium or insured coverage is included in this declaration.
+              </div>
+            )}
           </section>
 
           <section className={styles.card}>
@@ -306,6 +359,11 @@ const InsuranceDeclarationForm = ({ initialData = null }) => {
               ))}
             </div>
             <div className={styles.totalValue}>Total declared value: <strong>₹ {totalDeclared.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</strong></div>
+          </section>
+
+          <section className={styles.card}>
+            <h2>Additional remarks</h2>
+            <label className={styles.fullField}><span>Important booking notes</span><textarea rows={3} value={data.remarks} onChange={(e) => setField('remarks', e.target.value)} placeholder="Existing damage, proof provided, packing details or other important information…" /></label>
           </section>
 
           <section className={styles.card}>

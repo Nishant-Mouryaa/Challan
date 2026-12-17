@@ -110,6 +110,7 @@ export default function ViewInsuranceDeclarations() {
                       <th scope="col">Customer</th>
                       <th scope="col">C/N No.</th>
                       <th scope="col">Route</th>
+                      <th scope="col">Insurance</th>
                       <th scope="col">Actions</th>
                     </tr>
                   </thead>
@@ -125,6 +126,7 @@ export default function ViewInsuranceDeclarations() {
                         <td>{record.customerName || '—'}</td>
                         <td>{record.cnoteNo || '—'}</td>
                         <td>{record.origin || record.destination ? `${record.origin || '—'} → ${record.destination || '—'}` : '—'}</td>
+                        <td>{record.insuranceStatus === 'insured' ? 'Insured' : 'Not insured'}</td>
                         <td>
                           <div className={s.rowActions}>
                             <Link href={`/edit-insurance-declaration?id=${record.id}`} className={`${s.button} ${s.rowButton}`}>Open</Link>

@@ -37,12 +37,29 @@ const InsuranceDeclarationPreview = ({ data, forPrint = false }) => {
           <div><span>Mode of transport</span><strong>{data.transportMode}</strong></div>
           <div><span>No. of packages</span><strong>{data.packageCount}</strong></div>
           <div><span>Total weight (kg)</span><strong>{data.totalWeight}</strong></div>
-          <div><span>Insurance premium (₹)</span><strong>{valueText(data.premium)}</strong></div>
+          <div><span>Invoice / purchase ref.</span><strong>{data.invoiceReference}</strong></div>
         </div>
       </section>
 
       <section className={styles.section}>
-        <h2>2. Goods and declared value</h2>
+        <h2>2. Insurance option</h2>
+        <div className={styles.insuranceSummary}>
+          <div><span>Status</span><strong className={data.insuranceStatus === 'insured' ? styles.summaryInsured : styles.summaryNotInsured}>
+            {data.insuranceStatus === 'insured' ? 'INSURED' : 'NOT INSURED'}
+          </strong></div>
+          {data.insuranceStatus === 'insured' ? (
+            <>
+              <div><span>Premium (₹)</span><strong>{valueText(data.premium)}</strong></div>
+              {data.specialHandling && <div className={styles.summaryWide}><span>Special handling</span><strong>{data.specialHandling}</strong></div>}
+            </>
+          ) : (
+            <div className={styles.summaryWide}><span>Customer choice</span><strong>Customer declined insurance coverage.</strong></div>
+          )}
+        </div>
+      </section>
+
+      <section className={styles.section}>
+        <h2>3. Goods and declared value</h2>
         <table className={styles.goodsTable}>
           <thead>
             <tr>
@@ -75,15 +92,16 @@ const InsuranceDeclarationPreview = ({ data, forPrint = false }) => {
       </section>
 
       <section className={styles.section}>
-        <h2>3. Declaration and acknowledgement</h2>
+        <h2>4. Declaration and acknowledgement</h2>
         <p className={styles.statement}>
           I/We declare that the above particulars are true and complete. I/We confirm that the value
           declared is the actual value of the goods being consigned and that the goods have been
-          properly packed for transportation. I/We understand that insurance cover is subject to
-          acceptance, policy terms and proof of loss or damage. I/We authorise the carrier to
-          record this declaration with the booking and to obtain the declared value as the basis
-          for insurance assessment.
+          properly packed for transportation. {data.insuranceStatus === 'insured'
+            ? 'I/We understand that insurance cover is subject to acceptance, policy terms and proof of loss or damage.'
+            : 'I/We confirm that insurance was offered and declined by the customer.'} I/We authorise
+          the carrier to record this declaration with the booking.
         </p>
+        {data.remarks && <div className={styles.remarksPrint}><strong>Additional remarks:</strong> {data.remarks}</div>}
         <div className={styles.checkboxRow}>
           <span className={styles.checkbox}>{data.acceptTerms ? '✓' : ''}</span>
           <span>The customer has read and accepted the above declaration.</span>
