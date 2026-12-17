@@ -347,39 +347,59 @@ const InsuranceDeclarationForm = ({ initialData = null }) => {
             </div>
           </section>
 
-          <section className={`${styles.card} ${styles.insuranceCard}`}>
+          <section className={`${styles.card} ${styles.insuranceCard}`} aria-labelledby="insurance-option-heading">
             <div className={styles.insuranceHeading}>
               <div>
-                <h2>Insurance option</h2>
+                <h2 id="insurance-option-heading">Insurance option</h2>
                 <p>Ask the customer whether they want insurance for this shipment.</p>
               </div>
               <span className={`${styles.statusBadge} ${data.insuranceStatus === 'insured' ? styles.statusInsured : styles.statusNotInsured}`}>
                 {data.insuranceStatus === 'insured' ? 'Insured' : 'Not insured'}
               </span>
             </div>
-            <div className={styles.insuranceChoices} role="radiogroup" aria-label="Insurance option">
-              <label className={`${styles.insuranceChoice} ${data.insuranceStatus === 'insured' ? styles.choiceActive : ''}`}>
-                <input type="radio" name="insuranceStatus" checked={data.insuranceStatus === 'insured'} onChange={() => setInsuranceStatus('insured')} />
-                <span><strong>Yes, insure this shipment</strong><small>Insurance details and premium will be recorded.</small></span>
-              </label>
-              <label className={`${styles.insuranceChoice} ${data.insuranceStatus === 'not_insured' ? styles.choiceActive : ''}`}>
-                <input type="radio" name="insuranceStatus" checked={data.insuranceStatus === 'not_insured'} onChange={() => setInsuranceStatus('not_insured')} />
-                <span><strong>No, do not insure</strong><small>Premium and insured coverage fields will be left out.</small></span>
-              </label>
-            </div>
 
-            {data.insuranceStatus === 'insured' ? (
-              <div className={styles.insuredFields}>
-                <div className={styles.grid}>
-                  <label><span>Insurance premium (₹)</span><input inputMode="decimal" value={data.premium} onChange={(e) => setField('premium', e.target.value)} /></label>
+            <div className={styles.insuranceBody}>
+              <div className={styles.insuranceChoices} role="radiogroup" aria-label="Insurance option">
+                <label className={`${styles.insuranceChoice} ${data.insuranceStatus === 'insured' ? styles.choiceActive : ''}`}>
+                  <input type="radio" name="insuranceStatus" checked={data.insuranceStatus === 'insured'} onChange={() => setInsuranceStatus('insured')} />
+                  <span className={styles.choiceIndicator} aria-hidden="true" />
+                  <span className={styles.choiceText}>
+                    <strong>Yes, insure this shipment</strong>
+                    <small>Insurance details and premium will be recorded.</small>
+                  </span>
+                </label>
+                <label className={`${styles.insuranceChoice} ${data.insuranceStatus === 'not_insured' ? styles.choiceActive : ''}`}>
+                  <input type="radio" name="insuranceStatus" checked={data.insuranceStatus === 'not_insured'} onChange={() => setInsuranceStatus('not_insured')} />
+                  <span className={styles.choiceIndicator} aria-hidden="true" />
+                  <span className={styles.choiceText}>
+                    <strong>No, do not insure</strong>
+                    <small>Premium and insured coverage fields will be left out.</small>
+                  </span>
+                </label>
+              </div>
+
+              {data.insuranceStatus === 'insured' ? (
+                <div className={styles.insuredFields}>
+                  <div className={styles.grid}>
+                    <label>
+                      <span>Insurance premium</span>
+                      <span className={styles.inputPrefix}>
+                        <b aria-hidden="true">₹</b>
+                        <input inputMode="decimal" value={data.premium} onChange={(e) => setField('premium', e.target.value)} placeholder="0.00" />
+                      </span>
+                    </label>
+                  </div>
+                  <label className={styles.fullField}>
+                    <span>Special handling or high-risk notes</span>
+                    <textarea rows={3} value={data.specialHandling} onChange={(e) => setField('specialHandling', e.target.value)} placeholder="Fragile item, battery, sensitive equipment…" />
+                  </label>
                 </div>
-                <label className={styles.fullField}><span>Special handling or high-risk notes</span><textarea rows={3} value={data.specialHandling} onChange={(e) => setField('specialHandling', e.target.value)} placeholder="Fragile item, battery, sensitive equipment…" /></label>
-              </div>
-            ) : (
-              <div className={styles.noInsuranceNote}>
-                No insurance premium or insured coverage is included in this declaration.
-              </div>
-            )}
+              ) : (
+                <div className={styles.noInsuranceNote}>
+                  No insurance premium or insured coverage is included in this declaration.
+                </div>
+              )}
+            </div>
           </section>
 
           <section className={styles.card}>
