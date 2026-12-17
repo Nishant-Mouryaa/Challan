@@ -70,7 +70,11 @@ const blankData = () => ({
   invoiceReference: '',
   specialHandling: '',
   remarks: '',
-  goods: [emptyGood(), emptyGood(), emptyGood()],
+  goods: [
+    { description: '', model: '', quantity: '', declaredValue: '' },
+    { description: '', model: '', quantity: '', declaredValue: '' },
+    { description: '', model: '', quantity: '', declaredValue: '' },
+  ],
   acceptTerms: false,
   customerSignature: '',
   companySignature: '',
