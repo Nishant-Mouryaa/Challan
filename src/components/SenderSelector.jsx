@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import styles from '../styles/form.module.css';
+import sectionStyles from '../styles/challanSections.module.css';
+import documentStyles from '../styles/invoiceWorkspace.module.css';
 import { authenticatedFetch } from '../lib/supabaseClient';
 
 const SenderSelector = ({ 
@@ -8,6 +10,7 @@ const SenderSelector = ({
   onSenderSelect, 
   onSenderDetailsChange,
   showDetails = true,
+  documentLayout = false,
 }) => {
   const [senders, setSenders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -23,6 +26,8 @@ const SenderSelector = ({
     Boolean(selectedSender) &&
     FIELDS.some((f) => clean(senderDetails[f]) !== clean(selectedSender[f]));
   const isCustom = !selectedSender;
+  const fieldClass = documentLayout ? documentStyles.field : styles.formControl;
+  const rowClass = documentLayout ? documentStyles.gridTwo : styles.formRow;
 
   useEffect(() => {
     fetchSenders();
@@ -164,7 +169,7 @@ const SenderSelector = ({
 
   if (!showDetails) {
     return (
-      <div className={styles.formControl}>
+      <div className={fieldClass}>
         <label><strong>Select Sender to Prefill</strong></label>
         <select
           value={selectedSenderId}
@@ -184,7 +189,7 @@ const SenderSelector = ({
 
   return (
     <div>
-      <div className={styles.formControl}>
+      <div className={fieldClass}>
         <label><strong>Select Sender</strong></label>
         <select 
           value={selectedSenderId}
@@ -201,17 +206,11 @@ const SenderSelector = ({
       </div>
 
       {/* Editable Sender Details */}
-      <div style={{
-        backgroundColor: '#f9f9f9',
-        padding: '1.5rem',
-        borderRadius: '4px',
-        marginTop: '1rem',
-        border: '1px solid #ddd'
-      }}>
-        <h4 style={{ marginBottom: '1rem', color: '#0066cc', marginTop: 0 }}>Sender Details (Editable)</h4>
+      <div className={sectionStyles.senderPanel}>
+        <h4 className={sectionStyles.subheading}>Sender information</h4>
         
-        <div className={styles.formRow}>
-          <div className={styles.formControl}>
+        <div className={rowClass}>
+          <div className={fieldClass}>
             <label>Company Name *</label>
             <input
               type="text"
@@ -222,7 +221,7 @@ const SenderSelector = ({
             />
           </div>
 
-          <div className={styles.formControl}>
+          <div className={fieldClass}>
             <label>Care Of (Optional)</label>
             <input
               type="text"
@@ -234,7 +233,7 @@ const SenderSelector = ({
           </div>
         </div>
 
-        <div className={styles.formControl}>
+        <div className={fieldClass}>
           <label>Address *</label>
           <textarea
             value={senderDetails.address || ''}
@@ -245,8 +244,8 @@ const SenderSelector = ({
           />
         </div>
 
-        <div className={styles.formRow}>
-          <div className={styles.formControl}>
+        <div className={rowClass}>
+          <div className={fieldClass}>
             <label>Area / Region (Optional)</label>
             <input
               type="text"
@@ -256,7 +255,7 @@ const SenderSelector = ({
               className={styles.formControl}
             />
           </div>
-          <div className={styles.formControl}>
+          <div className={fieldClass}>
             <label>City *</label>
             <input
               type="text"
@@ -268,8 +267,8 @@ const SenderSelector = ({
           </div>
         </div>
 
-        <div className={styles.formRow}>
-          <div className={styles.formControl}>
+        <div className={rowClass}>
+          <div className={fieldClass}>
             <label>PIN Code *</label>
             <input
               type="text"
@@ -279,7 +278,7 @@ const SenderSelector = ({
               className={styles.formControl}
             />
           </div>
-          <div className={styles.formControl}>
+          <div className={fieldClass}>
             <label>State *</label>
             <input
               type="text"
@@ -291,8 +290,8 @@ const SenderSelector = ({
           </div>
         </div>
 
-        <div className={styles.formRow}>
-          <div className={styles.formControl}>
+        <div className={rowClass}>
+          <div className={fieldClass}>
             <label>Contact Number</label>
             <input
               type="tel"
@@ -302,7 +301,7 @@ const SenderSelector = ({
               className={styles.formControl}
             />
           </div>
-          <div className={styles.formControl}>
+          <div className={fieldClass}>
             <label>Email</label>
             <input
               type="email"

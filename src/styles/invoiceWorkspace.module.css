@@ -1800,3 +1800,303 @@
   cursor: not-allowed;
   opacity: 0.5;
 }
+
+/* Invoice wizard */
+.wizardNav {
+  display: grid;
+  grid-template-columns: repeat(var(--step-count, 5), minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 20px;
+  padding: 8px;
+  background: #fff;
+  border: 1px solid #e1e5eb;
+  border-radius: 14px;
+  box-shadow: 0 4px 16px rgba(26, 35, 50, 0.04);
+}
+
+.wizardStep,
+.wizardCurrent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px;
+  border: 0;
+  border-radius: 9px;
+  color: #596579;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wizardStep span,
+.wizardCurrent span {
+  display: grid;
+  flex: 0 0 27px;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  border-radius: 50%;
+  background: #f0f2f5;
+  font-size: 10px;
+}
+
+.wizardCurrent {
+  color: #a71932;
+  background: #fff0f3;
+}
+
+.wizardCurrent span {
+  color: #fff;
+  background: #b51f38;
+}
+
+.wizardStep:hover:not(:disabled) {
+  background: #f5f6f8;
+}
+
+.wizardStep:focus-visible,
+.wizardCurrent:focus-visible {
+  outline: 2px solid #bd2942;
+  outline-offset: 2px;
+}
+
+.formFields [hidden] {
+  display: none;
+}
+
+.wizardActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 10px;
+  border: 1px solid #e1e5eb;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.wizardActions > span {
+  color: #657083;
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .wizardNav {
+    grid-template-columns: repeat(var(--step-count, 5), minmax(0, 1fr));
+    gap: 2px;
+    padding: 5px;
+  }
+
+  .wizardStep,
+  .wizardCurrent {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 6px 2px;
+    font-size: 10px;
+  }
+}
+
+/* Invoice details and shipment selection */
+.invoiceDetailsCard,
+.shipmentSetup .modeCard {
+  border: 1px solid #e1e5eb;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(26, 35, 50, 0.045);
+}
+
+.invoiceDetailsCard .cardHeader {
+  align-items: center;
+  padding: 20px 24px;
+  background: #fcfcfd;
+  border-radius: 16px 16px 0 0;
+}
+
+.invoiceDetailsCard .cardBody {
+  padding: 24px;
+}
+
+.invoiceDetailsCard .gridTwo {
+  gap: 20px 18px;
+}
+
+.invoiceDetailsCard .field > label,
+.numberFieldHeader > label {
+  color: #414b5c;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.invoiceDetailsCard .field > input,
+.invoiceDetailsCard .field > select,
+.invoiceDetailsCard .field > textarea {
+  min-height: 44px;
+  border-color: #d8dee7;
+  border-radius: 9px;
+  font-size: 14px;
+}
+
+.invoiceDetailsCard .field > input:read-only {
+  background: #f4f6f9;
+  color: #596579;
+}
+
+.invoiceDetailsCard .fieldHint {
+  color: #657083;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.numberFieldHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  min-height: 26px;
+}
+
+.numberModeControl {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid #e1e5eb;
+  border-radius: 9px;
+  background: #f3f5f8;
+}
+
+.numberModeControl label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 26px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  color: #596579;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.numberField .numberModeControl input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  opacity: 0;
+}
+
+.numberModeControl label:has(input:checked) {
+  color: #a71932;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(26, 35, 50, 0.12);
+}
+
+.numberModeControl label:focus-within {
+  outline: 2px solid #bd2942;
+  outline-offset: 2px;
+}
+
+.invoiceReferences {
+  margin-top: 24px;
+  padding-top: 22px;
+  border-top: 1px solid #e7eaee;
+}
+
+.invoiceReferences h3 {
+  margin: 0 0 16px;
+  color: #414b5c;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.shipmentSetup .modeCard {
+  padding: 24px;
+}
+
+.shipmentSetup .modeGrid {
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: 10px;
+}
+
+.shipmentSetup .modeOption {
+  min-height: 78px;
+  padding: 13px;
+  border-radius: 11px;
+}
+
+.shipmentSetup .modeOptionActive,
+.shipmentSetup .modeOptionActive:hover:not(:disabled) {
+  background: #fff3f5;
+  border-color: #c41e3a;
+}
+
+.shipmentSetup .modeDetails fieldset {
+  margin: 0;
+  padding: 18px 22px;
+  border: 1px solid #e1e5eb;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: none;
+}
+
+.shipmentSetup .modeDetails fieldset:hover {
+  border-color: #e1e5eb;
+  box-shadow: none;
+}
+
+.shipmentSetup .modeDetails legend {
+  float: none;
+  width: auto;
+  margin: 0;
+  padding: 0 6px;
+  border: 0;
+  color: #414b5c;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.shipmentSetup .modeDetails fieldset input:not([type='checkbox']),
+.shipmentSetup .modeDetails fieldset select,
+.shipmentSetup .modeDetails fieldset textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #d8dee7;
+  border-radius: 9px;
+  background: #fff;
+  color: #263040;
+  font-size: 14px;
+}
+
+.shipmentSetup .modeDetails fieldset label {
+  color: #414b5c;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.shipmentSetup .modeDetails fieldset input[type='checkbox'] {
+  accent-color: #bd2942;
+}
+
+@media (max-width: 760px) {
+  .invoiceDetailsCard .cardHeader,
+  .invoiceDetailsCard .cardBody,
+  .shipmentSetup .modeCard {
+    padding: 16px;
+  }
+
+  .invoiceDetailsCard .gridTwo {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}

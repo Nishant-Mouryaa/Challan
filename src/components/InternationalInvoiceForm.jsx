@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 
 import s from '../styles/invoiceWorkspace.module.css';
+import { DocumentSectionHeader, DocumentWizardSteps } from './DocumentFormUI';
 
 import InternationalInvoiceItems from './InternationalInvoiceItems';
 import InternationalInvoicePreview from './InternationalInvoicePreview';
@@ -95,21 +96,18 @@ const InputField = ({
 const FormSection = ({
   id,
   number,
+  activeStep,
   title,
   description,
   children,
 }) => (
-  <section id={id} className={s.card}>
-    <div className={s.cardHeader}>
-      <span className={s.sectionNumber} aria-hidden="true">
-        {number}
-      </span>
-
-      <div>
-        <h2>{title}</h2>
-        {description && <p>{description}</p>}
-      </div>
-    </div>
+  <section
+    id={id}
+    className={`${s.card} ${id === 'invoice-details' ? s.invoiceDetailsCard : ''}`}
+    data-invoice-step={Number(number) - 1}
+    hidden={activeStep !== Number(number) - 1}
+  >
+    <DocumentSectionHeader number={number} title={title} description={description} />
 
     <div className={s.cardBody}>{children}</div>
   </section>
@@ -122,6 +120,15 @@ const SECTION_LINKS = [
   ['shipping-details', 'Shipping'],
   ['invoice-items', 'Items'],
 ];
+
+// Match validation messages to the section containing the relevant fields.
+const validationStep = (message) => {
+  if (/recipient/i.test(message)) return 2;
+  if (/item|quantity|rate for/i.test(message)) return 4;
+  if (/weight|package count/i.test(message)) return 3;
+  if (/GSTIN|Aadhaar|IEC|PAN/i.test(message)) return 1;
+  return 0;
+};
 
 /* =========================================================
    FORM
@@ -198,6 +205,21 @@ const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
 
   const formRef = useRef(null);
   const savingRef = useRef(false);
+  const invalidFieldRef = useRef(null);
+  const [step, setStep] = useState(0);
+
+  useEffect(() => {
+    const field = invalidFieldRef.current;
+    if (!field) return;
+    invalidFieldRef.current = null;
+    field.focus();
+    field.reportValidity();
+  }, [step]);
+
+  const goToStep = (nextStep) => {
+    setStep(nextStep);
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const [showPreview, setShowPreview] = useState(false);
   const [showDocs, setShowDocs] = useState(false);
@@ -542,6 +564,7 @@ const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
     if (savingRef.current) return;
 
     if (!String(invoiceData.invoiceNo || '').trim()) {
+      setStep(0);
       setMessage({
         type: 'error',
         text:
@@ -549,15 +572,31 @@ const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
             ? 'The automatic invoice number is not ready yet. Wait a moment, or switch to manual and type one.'
             : 'Enter an invoice number.',
       });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
 
+    const invalidField = Array.from(
+      formRef.current?.querySelectorAll('input, select, textarea') || []
+    ).find((field) => field.willValidate && !field.validity.valid);
+    if (invalidField) {
+      const fieldStep = Number(invalidField.closest('[data-invoice-step]')?.dataset.invoiceStep ?? step);
+      if (fieldStep === step) {
+        invalidField.reportValidity();
+      } else {
+        invalidFieldRef.current = invalidField;
+        goToStep(fieldStep);
+      }
+      return;
+    }
     if (!formRef.current?.reportValidity()) return;
 
     const validationError =
       getInternationalInvoiceValidationError(invoiceData);
     if (validationError) {
+      setStep(validationStep(validationError));
       setMessage({ type: 'error', text: validationError });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
 
@@ -656,6 +695,7 @@ const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
     }
 
     resetForm();
+    setStep(0);
     setNumberRefresh((n) => n + 1);
     setSavedInvoiceId(null);
     setMessage(null);
@@ -758,18 +798,13 @@ const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
       >
         <div className={s.workspace}>
           <div className={s.formColumn}>
-            {/* Navigation between sections */}
-            <nav
-              className={s.sectionNav}
-              aria-label="Invoice sections"
-            >
-              {SECTION_LINKS.map(([id, label], index) => (
-                <a key={id} href={`#${id}`}>
-                  <span>{index + 1}</span>
-                  {label}
-                </a>
-              ))}
-            </nav>
+            <DocumentWizardSteps
+              steps={SECTION_LINKS.map(([key, label]) => ({ key, label }))}
+              activeStep={step}
+              onStepChange={goToStep}
+              label="Invoice steps"
+              disabled={loading}
+            />
 
             <fieldset
               className={s.formFields}
@@ -779,18 +814,20 @@ const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
                 Export invoice details
               </legend>
 
-              <InvoiceModeSelector
-                value={invoiceData.mode}
-                onChange={applyMode}
-                disabled={loading}
-              />
-
-              <div className={s.modeDetails}>
-                <ModeDetails
-                  mode={invoiceData.mode}
-                  details={invoiceData.modeDetails}
-                  onChange={updateModeDetails}
+              <div className={s.shipmentSetup} data-invoice-step="0" hidden={step !== 0}>
+                <InvoiceModeSelector
+                  value={invoiceData.mode}
+                  onChange={applyMode}
+                  disabled={loading}
                 />
+
+                <div className={s.modeDetails}>
+                  <ModeDetails
+                    mode={invoiceData.mode}
+                    details={invoiceData.modeDetails}
+                    onChange={updateModeDetails}
+                  />
+                </div>
               </div>
 
               {/* ================= INVOICE ================= */}
@@ -798,17 +835,19 @@ const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
               <FormSection
                 id="invoice-details"
                 number="01"
+                activeStep={step}
                 title="Invoice details"
                 description="Basic references, invoice date, and currency."
               >
-                <div className={s.gridThree}>
-                  <div className={s.field}>
-                    <label htmlFor="invoice-invoiceNo">
-                      Invoice number<span className={s.required}> *</span>
-                    </label>
+                <div className={s.gridTwo}>
+                  <div className={`${s.field} ${s.numberField}`}>
+                    <div className={s.numberFieldHeader}>
+                      <label htmlFor="invoice-invoiceNo">
+                        Invoice number<span className={s.required}> *</span>
+                      </label>
 
                     {!isEditing && !savedInvoiceId && (
-                      <div className={s.segmentedControl}>
+                      <div className={s.numberModeControl} role="radiogroup" aria-label="Invoice number entry mode">
                         {[
                           ['auto', 'Auto'],
                           ['manual', 'Manual'],
@@ -831,6 +870,7 @@ const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
                         ))}
                       </div>
                     )}
+                    </div>
 
                     <input
                       id="invoice-invoiceNo"
@@ -885,12 +925,6 @@ const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
                     </span>
                   </div>
 
-                  {invoiceData.carrier === 'other' &&
-                    rootField('carrierName', 'Courier company name', {
-                      required: true,
-                      placeholder: 'As it should appear on letters',
-                    })}
-
                   <InputField
                     id="invoice-currency"
                     label="Currency code"
@@ -914,7 +948,17 @@ const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
                       </option>
                     ))}
                   </datalist>
+                  {invoiceData.carrier === 'other' &&
+                    rootField('carrierName', 'Courier company name', {
+                      required: true,
+                      wide: true,
+                      placeholder: 'As it should appear on letters',
+                    })}
+                </div>
 
+                <div className={s.invoiceReferences}>
+                  <h3>References and declaration</h3>
+                  <div className={s.gridTwo}>
                   {rootField(
                     'buyersOrderNo',
                     "Buyer's order number",
@@ -944,6 +988,7 @@ const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
                     placeholder: 'Printed in the DECLARATION box of the invoice',
                     hint: 'Saved with the exporter profile and reused on the next invoice.',
                   })}
+                  </div>
                 </div>
               </FormSection>
 
@@ -952,6 +997,7 @@ const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
               <FormSection
                 id="sender-details"
                 number="02"
+                activeStep={step}
                 title="Sender / consignor"
                 description="Business identity and collection address."
               >
@@ -1110,6 +1156,7 @@ const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
               <FormSection
                 id="receiver-details"
                 number="03"
+                activeStep={step}
                 title="Recipient / consignee"
                 description="Delivery contact and destination address."
               >
@@ -1173,6 +1220,7 @@ const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
               <FormSection
                 id="shipping-details"
                 number="04"
+                activeStep={step}
                 title="Shipping details"
                 description="Route, airway bill references, and package weights."
               >
@@ -1238,6 +1286,7 @@ const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
               <FormSection
                 id="invoice-items"
                 number="05"
+                activeStep={step}
                 title="Goods and line items"
                 description="Descriptions, HSN codes, quantities, and pricing."
               >
@@ -1253,6 +1302,27 @@ const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
                 />
               </FormSection>
             </fieldset>
+            <div className={s.wizardActions}>
+              <button
+                type="button"
+                className={`${s.button} ${s.secondaryButton}`}
+                disabled={step === 0 || loading}
+                onClick={() => goToStep(step - 1)}
+              >
+                Previous
+              </button>
+              <span>Step {step + 1} of {SECTION_LINKS.length}</span>
+              {step < SECTION_LINKS.length - 1 && (
+                <button
+                  type="button"
+                  className={`${s.button} ${s.primaryButton}`}
+                  disabled={loading}
+                  onClick={() => goToStep(step + 1)}
+                >
+                  Next: {SECTION_LINKS[step + 1][1]}
+                </button>
+              )}
+            </div>
           </div>
 
           {/* ================= SUMMARY ================= */}

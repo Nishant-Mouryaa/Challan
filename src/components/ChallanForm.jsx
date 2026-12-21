@@ -7,6 +7,10 @@ import ClientSelector from './ClientSelector';
 import ItemsTable from './ItemsTable';
 import ChallanPreview from './ChallanPreview';
 import ChallanAddressScanner from './ChallanAddressScanner';
+import ChallanSectionHeading from './ChallanSectionHeading';
+import sectionStyles from '../styles/challanSections.module.css';
+import documentStyles from '../styles/invoiceWorkspace.module.css';
+import { DocumentWizardSteps } from './DocumentFormUI';
 import { useChallan } from '../hooks/useChallan';
 import { authenticatedFetch } from '../lib/supabaseClient';
 
@@ -312,10 +316,10 @@ const ChallanForm = ({ initialData = null }) => {
   const isSaved = Boolean(savedId);
 
   return (
-    <div className={`${workspace.page} ${workspace.challanPage}`}>
-      <header className={workspace.pageHeader}>
+    <div className={documentStyles.page}>
+      <header className={documentStyles.pageHeader}>
         <div>
-          <div className={workspace.titleEyebrow}>DOMESTIC SHIPPING</div>
+          <div className={documentStyles.eyebrow}>DOMESTIC SHIPPING</div>
           <div className={workspace.titleRow}>
             <h1>
               {initialData ? 'Edit delivery challan' : 'Create delivery challan'}
@@ -341,7 +345,7 @@ const ChallanForm = ({ initialData = null }) => {
         </div>
         <Link
           href="/view-challans"
-          className={`${workspace.button} ${workspace.secondaryButton}`}
+          className={`${documentStyles.button} ${documentStyles.secondaryButton}`}
         >
           View all challans
         </Link>
@@ -360,86 +364,66 @@ const ChallanForm = ({ initialData = null }) => {
         </div>
       )}
 
-      <div className={workspace.formWorkspace}>
+      <div className={documentStyles.workspace}>
         <div className={workspace.formColumn}>
-          <ol className={workspace.stepper} aria-label="Challan steps">
-            {STEPS.map((item, index) => {
-              const state = index === step ? 'current' : index < step || index <= maxStep ? 'done' : 'todo';
-              return (
-                <li key={item.key} className={`${workspace.stepItem} ${workspace['step_' + state]}`}>
-                  <button
-                    type="button"
-                    className={workspace.stepButton}
-                    onClick={() => handleStepClick(index)}
-                    disabled={index > maxStep}
-                    aria-current={index === step ? 'step' : undefined}
-                  >
-                    <span className={workspace.stepNumber}>{state === 'done' && index !== step ? '✓' : index + 1}</span>
-                    <span className={workspace.stepText}>
-                      <strong>{item.label}</strong>
-                      <small>{item.hint}</small>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
+          <DocumentWizardSteps
+            steps={STEPS.map((item, index) => ({ ...item, disabled: index > maxStep }))}
+            activeStep={step}
+            onStepChange={handleStepClick}
+            label="Challan steps"
+          />
 
-          <div className={workspace.stepIntro} aria-live="polite">
-            <div className={workspace.stepIntroMeta}>
-              STEP {String(step + 1).padStart(2, '0')} / {String(STEPS.length).padStart(2, '0')}
-            </div>
-            <h2>{STEPS[step].label}</h2>
-            <p>{STEPS[step].description}</p>
-          </div>
-
-          <div className={workspace.formSections}>
+          <div className={documentStyles.formFields}>
             {step === 0 && (
               <>
       {/* Challan Details */}
-      <fieldset id="challan-details" className={`${styles.fieldset} ${workspace.sectionCard}`}>
-        <legend className={styles.legend}>Challan Details</legend>
-        <div className={styles.formRow}>
-          <div className={styles.formControl}>
+      <fieldset id="challan-details" className={`${documentStyles.card} ${sectionStyles.card}`}>
+        <ChallanSectionHeading number="01" title="Challan details" description="Document reference and issue date." />
+                <div className={documentStyles.cardBody}>
+        <div className={documentStyles.gridTwo}>
+          <div className={documentStyles.field}>
             <label>Challan Number</label>
             <input
               type="text"
               value={challanData.challanNo}
-              className={styles.formControl}
               disabled
               readOnly
             />
           </div>
-          <div className={styles.formControl}>
+          <div className={documentStyles.field}>
             <label>Date</label>
             <input
               type="date"
               value={challanData.date}
               onChange={(e) => updateChallanData({ date: e.target.value })}
-              className={styles.formControl}
             />
           </div>
         </div>
-      </fieldset>
+      </div>
+              </fieldset>
 
       {/* Sender Details - Now Editable and Selectable */}
-      <fieldset id="sender-details" className={`${styles.fieldset} ${workspace.sectionCard}`}>
-        <legend className={styles.legend}>Sender Details</legend>
+      <fieldset id="sender-details" className={`${documentStyles.card} ${sectionStyles.card}`}>
+        <ChallanSectionHeading number="02" title="Sender details" description="Select a saved sender or enter a new address." />
+                <div className={documentStyles.cardBody}>
         <SenderSelector
+          documentLayout
           senderId={challanData.senderId}
           senderDetails={challanData.senderDetails}
           onSenderSelect={handleSenderSelect}
           onSenderDetailsChange={updateSenderDetails}
         />
-      </fieldset>
+      </div>
+              </fieldset>
 
               </>
             )}
             {step === 1 && (
               <>
       {/* Receiver Details */}
-      <fieldset id="receiver-details" className={`${styles.fieldset} ${workspace.sectionCard}`}>
-        <legend className={styles.legend}>Receiver Details</legend>
+      <fieldset id="receiver-details" className={`${documentStyles.card} ${sectionStyles.card}`}>
+        <ChallanSectionHeading number="03" title="Recipient details" description="Add the delivery address and contact information." />
+                <div className={documentStyles.cardBody}>
         {!initialData && (
           <ChallanAddressScanner
             clients={savedClients}
@@ -460,75 +444,69 @@ const ChallanForm = ({ initialData = null }) => {
           refreshKey={clientRefreshKey}
         />
 
-        <div className={styles.formRow}>
-          <div className={styles.formControl}>
+        <div className={documentStyles.gridTwo}>
+          <div className={documentStyles.field}>
             <label>Receiver Name *</label>
             <input
               type="text"
               value={challanData.receiverDetails.name}
               onChange={(e) => handleReceiverInputChange('name', e.target.value)}
               placeholder="Full Name"
-              className={styles.formControl}
               required
             />
           </div>
-          <div className={styles.formControl}>
+          <div className={documentStyles.field}>
             <label>Contact Number</label>
             <input
               type="tel"
               value={challanData.receiverDetails.contactNo}
               onChange={(e) => handleReceiverInputChange('contactNo', e.target.value)}
               placeholder="10-digit mobile number"
-              className={styles.formControl}
             />
           </div>
         </div>
-        <div className={styles.formControl}>
+        <div className={documentStyles.field}>
           <label>Contact Person</label>
           <input
             type="text"
             value={challanData.receiverDetails.contactPerson || ''}
             onChange={(e) => handleReceiverInputChange('contactPerson', e.target.value)}
             placeholder="Person to ask for at delivery (optional)"
-            className={styles.formControl}
           />
         </div>
 
 
-        <div className={styles.formControl}>
+        <div className={documentStyles.field}>
           <label>Address *</label>
           <textarea
             value={challanData.receiverDetails.address}
             onChange={(e) => handleReceiverInputChange('address', e.target.value)}
             placeholder="Complete Address"
-            className={styles.formControl}
             required
             style={{ minHeight: '80px' }}
           />
         </div>
 
-        <div className={styles.formRow}>
-          <div className={styles.formControl}>
+        <div className={documentStyles.gridTwo}>
+          <div className={documentStyles.field}>
             <label>City</label>
             <input
               type="text"
               value={challanData.receiverDetails.city}
               onChange={(e) => handleReceiverInputChange('city', e.target.value)}
               placeholder="City"
-              className={styles.formControl}
             />
           </div>
-          <div className={styles.formControl}>
+          <div className={documentStyles.field}>
             <label>State</label>
             <input
               type="text"
               value={challanData.receiverDetails.state}
               onChange={(e) => handleReceiverInputChange('state', e.target.value)}
               placeholder="State"
-              className={styles.formControl}
             />
           </div>
-          <div className={styles.formControl}>
+          <div className={documentStyles.field}>
             <label>PIN Code *</label>
             <input
               type="text"
@@ -537,20 +515,18 @@ const ChallanForm = ({ initialData = null }) => {
               placeholder="6-digit PIN"
               inputMode="numeric"
               maxLength={6}
-              className={styles.formControl}
               required
             />
           </div>
         </div>
 
-        <div className={styles.formControl}>
+        <div className={documentStyles.field}>
           <label>Email</label>
           <input
             type="email"
             value={challanData.receiverDetails.email}
             onChange={(e) => handleReceiverInputChange('email', e.target.value)}
             placeholder="Email Address"
-            className={styles.formControl}
           />
         </div>
 
@@ -582,22 +558,25 @@ const ChallanForm = ({ initialData = null }) => {
             {clientNotice.text}
           </p>
         )}
-      </fieldset>
+      </div>
+              </fieldset>
 
               </>
             )}
             {step === 2 && (
               <>
       {/* Items */}
-      <fieldset id="challan-items" className={`${styles.fieldset} ${workspace.sectionCard}`}>
-        <legend className={styles.legend}>Items</legend>
+      <fieldset id="challan-items" className={`${documentStyles.card} ${sectionStyles.card}`}>
+        <ChallanSectionHeading number="04" title="Goods and items" description="Enter quantities and declared values for each item." />
+                <div className={documentStyles.cardBody}>
         <ItemsTable
           items={challanData.items}
           onItemChange={handleItemChange}
           onAddItem={addItem}
           onRemoveItem={removeItem}
         />
-      </fieldset>
+      </div>
+              </fieldset>
 
       {/* Total Section */}
       <div className={`${styles.totalSection} ${workspace.totalSection}`}>
@@ -619,8 +598,9 @@ const ChallanForm = ({ initialData = null }) => {
               </>
             )}
             {step === 3 && (
-              <fieldset className={`${styles.fieldset} ${workspace.sectionCard}`}>
-                <legend className={styles.legend}>Review &amp; save</legend>
+              <fieldset className={`${documentStyles.card} ${sectionStyles.card}`}>
+                <ChallanSectionHeading number="05" title="Review and save" description="Check the shipment details before saving." />
+                <div className={documentStyles.cardBody}>
                 <div className={workspace.reviewGrid}>
                   <div className={workspace.reviewBlock}>
                     <div className={workspace.reviewHead}>
@@ -654,68 +634,28 @@ const ChallanForm = ({ initialData = null }) => {
                     ))}
                   </ul>
                 </div>
+              </div>
               </fieldset>
             )}
 
-            <div className={`${styles.actionButtons} ${workspace.actionButtons} ${workspace.wizardNav}`}>
-              {step > 0 && (
-                <button type="button" className="btn btn-secondary" onClick={() => goToStep(step - 1)} disabled={loading}>
-                  ← Back
-                </button>
+            <div className={documentStyles.wizardActions}>
+              <button type="button" className={[documentStyles.button, documentStyles.secondaryButton].join(" ")} disabled={step === 0 || loading} onClick={() => goToStep(step - 1)}>Previous</button>
+              <span>Step {step + 1} of {STEPS.length}</span>
+              {step < STEPS.length - 1 && (
+                <button type="button" className={[documentStyles.button, documentStyles.primaryButton].join(" ")} onClick={handleNext}>Next: {STEPS[step + 1].label}</button>
               )}
-              {step < STEPS.length - 1 ? (
-                <button type="button" className="btn btn-primary" onClick={handleNext}>
-                  Next: {STEPS[step + 1].label} →
-                </button>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setShowPreview(true)}
-                    className="btn btn-primary"
-                    disabled={loading || !challanData.receiverDetails.name}
-                  >
-                    Preview &amp; Print
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSave}
-                    className="btn btn-success"
-                    disabled={loading || (isSaved && !hasUnsavedChanges)}
-                    title={
-                      isSaved && !hasUnsavedChanges
-                        ? 'Make a change to this challan before updating.'
-                        : undefined
-                    }
-                  >
-                    {loading ? 'Saving...' : isSaved ? 'Update Challan' : 'Save Challan'}
-                  </button>
-                  {isSaved && !initialData && (
-                    <button type="button" onClick={handleStartNew} className="btn btn-secondary" disabled={loading}>
-                      + New challan
-                    </button>
-                  )}
-                </>
-              )}
-              <button type="button" onClick={handleResetClick} className="btn btn-secondary" disabled={loading}>
-                {initialData ? 'Discard changes' : 'Reset'}
-              </button>
             </div>
           </div>
         </div>
 
-        <aside className={workspace.summary} aria-label="Challan summary">
-          <div className={workspace.summaryHeader}>
-            <span className={workspace.summaryIcon} aria-hidden="true">
-              DC
-            </span>
-            <div>
-              <strong>Challan summary</strong>
-              <span>Live document overview</span>
-            </div>
+        <aside className={documentStyles.summaryColumn} aria-label="Challan summary">
+          <div className={documentStyles.summaryCard}>
+          <div className={documentStyles.summaryHeader}>
+            <h2>Challan summary</h2>
+            <span className={documentStyles.badge}>{isSaved ? 'Saved challan' : 'Current form'}</span>
           </div>
 
-          <dl className={workspace.summaryDetails}>
+          <dl className={documentStyles.summaryList}>
             <div>
               <dt>Challan number</dt>
               <dd>{challanData.challanNo || '—'}</dd>
@@ -734,7 +674,7 @@ const ChallanForm = ({ initialData = null }) => {
             </div>
           </dl>
 
-          <div className={workspace.summaryTotal}>
+          <div className={documentStyles.totalBlock}>
             <span>Total value</span>
             <strong>
               ₹{getTotalAmount().toLocaleString('en-IN', {
@@ -743,9 +683,22 @@ const ChallanForm = ({ initialData = null }) => {
               })}
             </strong>
           </div>
-          <p className={workspace.summaryNote}>
+          <div className={documentStyles.summaryActions}>
+            {step === 3 && (
+              <>
+                <button type="button" className={[documentStyles.button, documentStyles.primaryButton].join(" ")} onClick={handleSave} disabled={loading || (isSaved && !hasUnsavedChanges)} title={isSaved && !hasUnsavedChanges ? "Make a change to this challan before updating." : undefined}>
+                  {loading ? "Saving..." : isSaved ? "Update Challan" : "Save Challan"}
+                </button>
+                <button type="button" className={[documentStyles.button, documentStyles.secondaryButton].join(" ")} onClick={() => setShowPreview(true)} disabled={loading || !challanData.receiverDetails.name}>Preview &amp; Print</button>
+                {isSaved && !initialData && <button type="button" onClick={handleStartNew} className={documentStyles.resetButton} disabled={loading}>+ New challan</button>}
+              </>
+            )}
+            <button type="button" onClick={handleResetClick} className={documentStyles.resetButton} disabled={loading}>{initialData ? "Discard changes" : "Reset form"}</button>
+          </div>
+          <p className={documentStyles.summaryHint}>
             This value is for customs / courier purposes only.
           </p>
+          </div>
         </aside>
       </div>
 

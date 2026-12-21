@@ -1,0 +1,97 @@
+.card {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.card :global(label) {
+  color: #5a6270;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.card :global(input:not([type='checkbox']):not([type='radio'])),
+.card :global(select),
+.card :global(textarea) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #d8dee7;
+  border-radius: 9px;
+  background: #fff;
+  color: #263040;
+  font-size: 14px;
+}
+
+.card :global(input:focus),
+.card :global(select:focus),
+.card :global(textarea:focus) {
+  border-color: #bd2942;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(189, 41, 66, 0.12);
+}
+
+.card :global(input:disabled) {
+  background: #f4f6f9;
+  color: #596579;
+}
+
+.card > div > div + div,
+.senderPanel > div + div {
+  margin-top: 18px;
+}
+
+.card :global(table) {
+  border-collapse: collapse;
+  border: 1px solid #e1e5eb;
+  background: #fff;
+}
+
+.card :global(th) {
+  padding: 12px;
+  color: #5a6270;
+  background: #f4f6f8;
+  border-bottom: 1px solid #e1e5eb;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.card :global(td) {
+  padding: 10px;
+  color: #263040;
+  border-bottom: 1px solid #edf0f3;
+}
+
+.senderPanel {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid #edf0f3;
+}
+
+.subheading {
+  margin: 0 0 18px;
+  color: #465165;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+@media (max-width: 760px) {
+  .card :global(input:not([type='checkbox']):not([type='radio'])),
+  .card :global(select),
+  .card :global(textarea) {
+    font-size: 16px;
+  }
+}
