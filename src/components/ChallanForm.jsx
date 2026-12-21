@@ -1,14 +1,19 @@
+import ChallanDetailsSection from "./challan/ChallanDetailsSection";
+import ChallanSenderSection from "./challan/ChallanSenderSection";
+import ChallanRecipientSection from "./challan/ChallanRecipientSection";
+import ChallanItemsSection from "./challan/ChallanItemsSection";
+import ChallanReviewSection from "./challan/ChallanReviewSection";
 import React, { useState } from 'react';
 import Link from 'next/link';
 import styles from '../styles/form.module.css';
 import workspace from '../styles/challanWorkspace.module.css';
-import SenderSelector from './SenderSelector';
-import ClientSelector from './ClientSelector';
-import ItemsTable from './ItemsTable';
+
+
+
 import ChallanPreview from './ChallanPreview';
-import ChallanAddressScanner from './ChallanAddressScanner';
-import ChallanSectionHeading from './ChallanSectionHeading';
-import sectionStyles from '../styles/challanSections.module.css';
+
+
+
 import documentStyles from '../styles/invoiceWorkspace.module.css';
 import { DocumentWizardSteps } from './DocumentFormUI';
 import { useChallan } from '../hooks/useChallan';
@@ -377,206 +382,50 @@ const ChallanForm = ({ initialData = null }) => {
             {step === 0 && (
               <>
       {/* Challan Details */}
-      <fieldset id="challan-details" className={`${documentStyles.card} ${sectionStyles.card}`}>
-        <ChallanSectionHeading number="01" title="Challan details" description="Document reference and issue date." />
-                <div className={documentStyles.cardBody}>
-        <div className={documentStyles.gridTwo}>
-          <div className={documentStyles.field}>
-            <label>Challan Number</label>
-            <input
-              type="text"
-              value={challanData.challanNo}
-              disabled
-              readOnly
-            />
-          </div>
-          <div className={documentStyles.field}>
-            <label>Date</label>
-            <input
-              type="date"
-              value={challanData.date}
-              onChange={(e) => updateChallanData({ date: e.target.value })}
-            />
-          </div>
-        </div>
-      </div>
-              </fieldset>
+      <ChallanDetailsSection
+                challanData={challanData}
+                updateChallanData={updateChallanData}
+              />
 
       {/* Sender Details - Now Editable and Selectable */}
-      <fieldset id="sender-details" className={`${documentStyles.card} ${sectionStyles.card}`}>
-        <ChallanSectionHeading number="02" title="Sender details" description="Select a saved sender or enter a new address." />
-                <div className={documentStyles.cardBody}>
-        <SenderSelector
-          documentLayout
-          senderId={challanData.senderId}
-          senderDetails={challanData.senderDetails}
-          onSenderSelect={handleSenderSelect}
-          onSenderDetailsChange={updateSenderDetails}
-        />
-      </div>
-              </fieldset>
+      <ChallanSenderSection
+                challanData={challanData}
+                updateSenderDetails={updateSenderDetails}
+                handleSenderSelect={handleSenderSelect}
+              />
 
               </>
             )}
             {step === 1 && (
               <>
       {/* Receiver Details */}
-      <fieldset id="receiver-details" className={`${documentStyles.card} ${sectionStyles.card}`}>
-        <ChallanSectionHeading number="03" title="Recipient details" description="Add the delivery address and contact information." />
-                <div className={documentStyles.cardBody}>
-        {!initialData && (
-          <ChallanAddressScanner
-            clients={savedClients}
-            onDraftReady={handleAddressDraft}
-            onClientMatch={handleMatchedClient}
-          />
-        )}
-        {hasScannedDraft && (
-          <p className={workspace.addressReviewNote} role="status">
-            Scanned challan draft — review and edit the recipient fields below.
-            This draft is not saved until you choose Save Challan.
-          </p>
-        )}
-        <ClientSelector
-          onSelect={handleClientSelect}
-          selectedClientId={challanData.receiverDetails.clientId}
-          onClientsLoaded={setSavedClients}
-          refreshKey={clientRefreshKey}
-        />
-
-        <div className={documentStyles.gridTwo}>
-          <div className={documentStyles.field}>
-            <label>Receiver Name *</label>
-            <input
-              type="text"
-              value={challanData.receiverDetails.name}
-              onChange={(e) => handleReceiverInputChange('name', e.target.value)}
-              placeholder="Full Name"
-              required
-            />
-          </div>
-          <div className={documentStyles.field}>
-            <label>Contact Number</label>
-            <input
-              type="tel"
-              value={challanData.receiverDetails.contactNo}
-              onChange={(e) => handleReceiverInputChange('contactNo', e.target.value)}
-              placeholder="10-digit mobile number"
-            />
-          </div>
-        </div>
-        <div className={documentStyles.field}>
-          <label>Contact Person</label>
-          <input
-            type="text"
-            value={challanData.receiverDetails.contactPerson || ''}
-            onChange={(e) => handleReceiverInputChange('contactPerson', e.target.value)}
-            placeholder="Person to ask for at delivery (optional)"
-          />
-        </div>
-
-
-        <div className={documentStyles.field}>
-          <label>Address *</label>
-          <textarea
-            value={challanData.receiverDetails.address}
-            onChange={(e) => handleReceiverInputChange('address', e.target.value)}
-            placeholder="Complete Address"
-            required
-            style={{ minHeight: '80px' }}
-          />
-        </div>
-
-        <div className={documentStyles.gridTwo}>
-          <div className={documentStyles.field}>
-            <label>City</label>
-            <input
-              type="text"
-              value={challanData.receiverDetails.city}
-              onChange={(e) => handleReceiverInputChange('city', e.target.value)}
-              placeholder="City"
-            />
-          </div>
-          <div className={documentStyles.field}>
-            <label>State</label>
-            <input
-              type="text"
-              value={challanData.receiverDetails.state}
-              onChange={(e) => handleReceiverInputChange('state', e.target.value)}
-              placeholder="State"
-            />
-          </div>
-          <div className={documentStyles.field}>
-            <label>PIN Code *</label>
-            <input
-              type="text"
-              value={challanData.receiverDetails.pin}
-              onChange={(e) => handleReceiverInputChange('pin', e.target.value)}
-              placeholder="6-digit PIN"
-              inputMode="numeric"
-              maxLength={6}
-              required
-            />
-          </div>
-        </div>
-
-        <div className={documentStyles.field}>
-          <label>Email</label>
-          <input
-            type="email"
-            value={challanData.receiverDetails.email}
-            onChange={(e) => handleReceiverInputChange('email', e.target.value)}
-            placeholder="Email Address"
-          />
-        </div>
-
-        {!challanData.receiverDetails.clientId && (
-          <div className={workspace.saveClientBox}>
-            <button
-              type="button"
-              className={`${workspace.button} ${workspace.secondaryButton}`}
-              onClick={handleSaveClient}
-              disabled={
-                savingClient ||
-                !challanData.receiverDetails.name ||
-                !challanData.receiverDetails.address
-              }
-            >
-              {savingClient ? 'Saving client…' : 'Save as client for next time'}
-            </button>
-          </div>
-        )}
-        {clientNotice.text && (
-          <p
-            className={
-              clientNotice.type === 'error'
-                ? workspace.addressScanError
-                : workspace.addressScanSuccess
-            }
-            role={clientNotice.type === 'error' ? 'alert' : 'status'}
-          >
-            {clientNotice.text}
-          </p>
-        )}
-      </div>
-              </fieldset>
+      <ChallanRecipientSection
+                initialData={initialData}
+                challanData={challanData}
+                hasScannedDraft={hasScannedDraft}
+                savedClients={savedClients}
+                setSavedClients={setSavedClients}
+                clientRefreshKey={clientRefreshKey}
+                savingClient={savingClient}
+                clientNotice={clientNotice}
+                handleClientSelect={handleClientSelect}
+                handleReceiverInputChange={handleReceiverInputChange}
+                handleAddressDraft={handleAddressDraft}
+                handleMatchedClient={handleMatchedClient}
+                handleSaveClient={handleSaveClient}
+              />
 
               </>
             )}
             {step === 2 && (
               <>
       {/* Items */}
-      <fieldset id="challan-items" className={`${documentStyles.card} ${sectionStyles.card}`}>
-        <ChallanSectionHeading number="04" title="Goods and items" description="Enter quantities and declared values for each item." />
-                <div className={documentStyles.cardBody}>
-        <ItemsTable
-          items={challanData.items}
-          onItemChange={handleItemChange}
-          onAddItem={addItem}
-          onRemoveItem={removeItem}
-        />
-      </div>
-              </fieldset>
+      <ChallanItemsSection
+                challanData={challanData}
+                addItem={addItem}
+                removeItem={removeItem}
+                handleItemChange={handleItemChange}
+              />
 
       {/* Total Section */}
       <div className={`${styles.totalSection} ${workspace.totalSection}`}>
@@ -598,44 +447,10 @@ const ChallanForm = ({ initialData = null }) => {
               </>
             )}
             {step === 3 && (
-              <fieldset className={`${documentStyles.card} ${sectionStyles.card}`}>
-                <ChallanSectionHeading number="05" title="Review and save" description="Check the shipment details before saving." />
-                <div className={documentStyles.cardBody}>
-                <div className={workspace.reviewGrid}>
-                  <div className={workspace.reviewBlock}>
-                    <div className={workspace.reviewHead}>
-                      <h4>Sender</h4>
-                      <button type="button" className={workspace.linkButton} onClick={() => goToStep(0)}>Edit</button>
-                    </div>
-                    <p><strong>{challanData.senderDetails.company || '—'}</strong></p>
-                    <p>{[challanData.senderDetails.address, challanData.senderDetails.city, challanData.senderDetails.pin].filter(Boolean).join(', ') || '—'}</p>
-                  </div>
-                  <div className={workspace.reviewBlock}>
-                    <div className={workspace.reviewHead}>
-                      <h4>Recipient</h4>
-                      <button type="button" className={workspace.linkButton} onClick={() => goToStep(1)}>Edit</button>
-                    </div>
-                    <p><strong>{challanData.receiverDetails.name || '—'}</strong></p>
-                    <p>{[challanData.receiverDetails.address, challanData.receiverDetails.city, challanData.receiverDetails.state, challanData.receiverDetails.pin].filter(Boolean).join(', ') || '—'}</p>
-                    {challanData.receiverDetails.contactNo && <p>{challanData.receiverDetails.contactNo}</p>}
-                  </div>
-                </div>
-                <div className={workspace.reviewBlock}>
-                  <div className={workspace.reviewHead}>
-                    <h4>Items ({challanData.items.length})</h4>
-                    <button type="button" className={workspace.linkButton} onClick={() => goToStep(2)}>Edit</button>
-                  </div>
-                  <ul className={workspace.reviewItems}>
-                    {challanData.items.map((row, index) => (
-                      <li key={index}>
-                        <span>{row.description || '—'}</span>
-                        <span>{row.quantity} × ₹{Number(row.price || 0).toLocaleString('en-IN')}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-              </fieldset>
+              <ChallanReviewSection
+                challanData={challanData}
+                goToStep={goToStep}
+              />
             )}
 
             <div className={documentStyles.wizardActions}>
