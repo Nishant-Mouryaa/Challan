@@ -28,10 +28,30 @@ const ChallanForm = ({ initialData = null }) => {
   } = useChallan(initialData);
 
   const STEPS = [
-    { key: 'sender', label: 'Sender', hint: 'Details & who is sending' },
-    { key: 'receiver', label: 'Recipient', hint: 'Who receives it' },
-    { key: 'items', label: 'Items', hint: 'What is being sent' },
-    { key: 'review', label: 'Review', hint: 'Check, save & print' },
+    {
+      key: 'sender',
+      label: 'Sender',
+      hint: 'Who is sending',
+      description: 'Confirm the challan date and the sender details for this shipment.',
+    },
+    {
+      key: 'receiver',
+      label: 'Recipient',
+      hint: 'Delivery details',
+      description: 'Choose a saved recipient or enter the delivery contact and address.',
+    },
+    {
+      key: 'items',
+      label: 'Items',
+      hint: 'Goods & value',
+      description: 'Add each item and verify its quantity and declared value.',
+    },
+    {
+      key: 'review',
+      label: 'Review',
+      hint: 'Check & finish',
+      description: 'Review the complete challan, then save or print it.',
+    },
   ];
   const [step, setStep] = useState(0);
   const [maxStep, setMaxStep] = useState(initialData ? STEPS.length - 1 : 0);
@@ -292,13 +312,31 @@ const ChallanForm = ({ initialData = null }) => {
   const isSaved = Boolean(savedId);
 
   return (
-    <div className={workspace.page}>
+    <div className={`${workspace.page} ${workspace.challanPage}`}>
       <header className={workspace.pageHeader}>
         <div>
-          <div className={workspace.eyebrow}>DOMESTIC SHIPPING</div>
-          <h1>
-            {initialData ? 'Edit delivery challan' : 'Create delivery challan'}
-          </h1>
+          <div className={workspace.titleEyebrow}>DOMESTIC SHIPPING</div>
+          <div className={workspace.titleRow}>
+            <h1>
+              {initialData ? 'Edit delivery challan' : 'Create delivery challan'}
+            </h1>
+            <span
+              className={`${workspace.formStatus} ${
+                isSaved
+                  ? hasUnsavedChanges
+                    ? workspace.statusDirty
+                    : workspace.statusSaved
+                  : workspace.statusDraft
+              }`}
+            >
+              <span className={workspace.statusDot} />
+              {isSaved
+                ? hasUnsavedChanges
+                  ? 'Unsaved changes'
+                  : 'Saved'
+                : 'New draft'}
+            </span>
+          </div>
           <p>Prepare, review, and manage delivery challan details.</p>
         </div>
         <Link
@@ -346,6 +384,14 @@ const ChallanForm = ({ initialData = null }) => {
               );
             })}
           </ol>
+
+          <div className={workspace.stepIntro} aria-live="polite">
+            <div className={workspace.stepIntroMeta}>
+              STEP {String(step + 1).padStart(2, '0')} / {String(STEPS.length).padStart(2, '0')}
+            </div>
+            <h2>{STEPS[step].label}</h2>
+            <p>{STEPS[step].description}</p>
+          </div>
 
           <div className={workspace.formSections}>
             {step === 0 && (
