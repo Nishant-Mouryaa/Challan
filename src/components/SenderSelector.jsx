@@ -13,6 +13,16 @@ const SenderSelector = ({
   const [loading, setLoading] = useState(true);
   const [selectedSenderId, setSelectedSenderId] = useState('');
   const [loadError, setLoadError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState({ type: '', text: '' });
+
+  const FIELDS = ['company', 'careOf', 'address', 'area', 'city', 'pin', 'state', 'contactNo', 'email'];
+  const clean = (v) => String(v ?? '').trim();
+  const selectedSender = senders.find((x) => String(x.id) === String(selectedSenderId));
+  const isModified =
+    Boolean(selectedSender) &&
+    FIELDS.some((f) => clean(senderDetails[f]) !== clean(selectedSender[f]));
+  const isCustom = !selectedSender;
 
   useEffect(() => {
     fetchSenders();
@@ -25,22 +35,26 @@ const SenderSelector = ({
       const data = await response.json();
       setSenders(data);
 
-      if (data.length > 0) {
-        const selectedSender =
-          data.find((sender) => String(sender.id) === String(senderId)) ||
-          data.find(
-            (sender) =>
-              sender.company &&
-              sender.company.trim().toLowerCase() ===
-                senderDetails.company?.trim().toLowerCase()
-          ) ||
-          data[0];
-        setSelectedSenderId(String(selectedSender.id));
-
-        const hasSavedSenderDetails = Object.values(senderDetails).some(
-          (value) => typeof value === 'string' && value.trim()
+      const hasSavedSenderDetails = Object.values(senderDetails || {}).some(
+        (value) => typeof value === 'string' && value.trim()
+      );
+      const match =
+        data.find((sender) => String(sender.id) === String(senderId)) ||
+        data.find(
+          (sender) =>
+            sender.company &&
+            sender.company.trim().toLowerCase() ===
+              senderDetails.company?.trim().toLowerCase()
         );
-        if (!hasSavedSenderDetails) onSenderSelect(selectedSender);
+
+      if (match) {
+        setSelectedSenderId(String(match.id));
+      } else if (hasSavedSenderDetails) {
+        // Challan carries its own one-off sender: keep it, show it as "Custom".
+        setSelectedSenderId('');
+      } else if (data.length > 0) {
+        setSelectedSenderId(String(data[0].id));
+        onSenderSelect(data[0]);
       }
     } catch (error) {
       console.error('Error fetching senders:', error);
@@ -52,11 +66,87 @@ const SenderSelector = ({
 
   const handleSenderChange = (e) => {
     const nextSenderId = e.target.value;
+    setNotice({ type: '', text: '' });
+    if (isModified && nextSenderId !== String(selectedSenderId) &&
+        !window.confirm('You edited the sender details. Switching will discard those edits. Continue?')) {
+      return;
+    }
     setSelectedSenderId(nextSenderId);
-    const selectedSender = senders.find((sender) => String(sender.id) === nextSenderId);
+    const picked = senders.find((sender) => String(sender.id) === nextSenderId);
+    if (picked) onSenderSelect(picked);
+  };
 
-    if (selectedSender) {
-      onSenderSelect(selectedSender);
+  const payloadFromForm = () =>
+    Object.fromEntries(FIELDS.map((f) => [f, clean(senderDetails[f])]));
+
+  const callApi = async (url, method, body) => {
+    const response = await authenticatedFetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const err = new Error(data.error || 'Something went wrong. Please try again.');
+      err.existing = data.existing;
+      throw err;
+    }
+    return data;
+  };
+
+  const handleSaveAsNew = async () => {
+    setBusy(true);
+    setNotice({ type: '', text: '' });
+    try {
+      const created = await callApi('/api/senders', 'POST', payloadFromForm());
+      setSenders((prev) => [...prev, created]);
+      setSelectedSenderId(String(created.id));
+      onSenderSelect(created);
+      setNotice({ type: 'success', text: 'Saved as a new sender.' });
+    } catch (err) {
+      setNotice({ type: 'error', text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUpdateSaved = async () => {
+    if (!selectedSender) return;
+    if (!window.confirm(`Update the saved sender "${selectedSender.company}"? Future challans will use these details.`)) return;
+    setBusy(true);
+    setNotice({ type: '', text: '' });
+    try {
+      const updated = await callApi(`/api/senders/${selectedSender.id}`, 'PUT', payloadFromForm());
+      setSenders((prev) => prev.map((x) => (String(x.id) === String(updated.id) ? updated : x)));
+      onSenderSelect(updated);
+      setNotice({ type: 'success', text: 'Saved sender updated.' });
+    } catch (err) {
+      setNotice({ type: 'error', text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteSaved = async () => {
+    if (!selectedSender) return;
+    if (!window.confirm(`Delete the saved sender "${selectedSender.company}"? Existing challans are not affected.`)) return;
+    setBusy(true);
+    setNotice({ type: '', text: '' });
+    try {
+      await callApi(`/api/senders/${selectedSender.id}`, 'DELETE');
+      const remaining = senders.filter((x) => String(x.id) !== String(selectedSender.id));
+      setSenders(remaining);
+      if (remaining.length) {
+        setSelectedSenderId(String(remaining[0].id));
+        onSenderSelect(remaining[0]);
+      } else {
+        setSelectedSenderId('');
+      }
+      setNotice({ type: 'success', text: 'Sender deleted.' });
+    } catch (err) {
+      setNotice({ type: 'error', text: err.message });
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -72,10 +162,6 @@ const SenderSelector = ({
 
   if (loadError) return <div className={styles.error} role="alert">{loadError}</div>;
 
-  if (!senders || senders.length === 0) {
-    return <div className={styles.error}>No senders available</div>;
-  }
-
   if (!showDetails) {
     return (
       <div className={styles.formControl}>
@@ -85,6 +171,7 @@ const SenderSelector = ({
           onChange={handleSenderChange}
           className={styles.formControl}
         >
+          <option value="">Custom sender (not saved)</option>
           {senders.map((sender) => (
             <option key={sender.id} value={sender.id}>
               {sender.company} - {sender.city}
@@ -104,6 +191,7 @@ const SenderSelector = ({
           onChange={handleSenderChange}
           className={styles.formControl}
         >
+          <option value="">Custom sender (not saved)</option>
           {senders.map((sender) => (
             <option key={sender.id} value={sender.id}>
               {sender.company} - {sender.city}
@@ -225,6 +313,40 @@ const SenderSelector = ({
             />
           </div>
         </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '1rem', alignItems: 'center' }}>
+          {isCustom && (
+            <button type="button" className="btn btn-secondary" onClick={handleSaveAsNew}
+              disabled={busy || !clean(senderDetails.company) || !clean(senderDetails.address)}>
+              {busy ? 'Saving…' : 'Save as new sender'}
+            </button>
+          )}
+          {!isCustom && isModified && (
+            <>
+              <button type="button" className="btn btn-primary" onClick={handleUpdateSaved} disabled={busy}>
+                Update saved sender
+              </button>
+              <button type="button" className="btn btn-secondary" onClick={handleSaveAsNew} disabled={busy}>
+                Save as new sender
+              </button>
+              <span style={{ fontSize: '0.85rem', color: '#8a5a00' }}>
+                Edited for this challan only until you save.
+              </span>
+            </>
+          )}
+          {!isCustom && (
+            <button type="button" className="btn btn-secondary" onClick={handleDeleteSaved}
+              disabled={busy} style={{ marginLeft: 'auto' }}>
+              Delete saved sender
+            </button>
+          )}
+        </div>
+        {notice.text && (
+          <p role={notice.type === 'error' ? 'alert' : 'status'}
+            style={{ marginTop: '0.75rem', fontSize: '0.9rem', color: notice.type === 'error' ? '#b42318' : '#067647' }}>
+            {notice.text}
+          </p>
+        )}
 
       </div>
     </div>

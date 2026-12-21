@@ -13,6 +13,8 @@ import { authenticatedFetch } from '../lib/supabaseClient';
 const ChallanForm = ({ initialData = null }) => {
   const {
     challanData,
+    savedId,
+    hasUnsavedChanges,
     updateChallanData,
     updateSenderDetails,
     updateReceiverDetails,
@@ -25,6 +27,14 @@ const ChallanForm = ({ initialData = null }) => {
     getTotalAmount,
   } = useChallan(initialData);
 
+  const STEPS = [
+    { key: 'sender', label: 'Sender', hint: 'Details & who is sending' },
+    { key: 'receiver', label: 'Recipient', hint: 'Who receives it' },
+    { key: 'items', label: 'Items', hint: 'What is being sent' },
+    { key: 'review', label: 'Review', hint: 'Check, save & print' },
+  ];
+  const [step, setStep] = useState(0);
+  const [maxStep, setMaxStep] = useState(initialData ? STEPS.length - 1 : 0);
   const [showPreview, setShowPreview] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
   const [loading, setLoading] = useState(false);
@@ -194,22 +204,67 @@ const ChallanForm = ({ initialData = null }) => {
     return '';
   };
 
+  const getSenderProblem = () => {
+    const sender = challanData.senderDetails || {};
+    if (!String(sender.company || '').trim()) return 'Sender company name is required.';
+    if (!String(sender.address || '').trim()) return 'Sender address is required.';
+    return '';
+  };
+
+  const getItemsProblem = () => {
+    const rows = challanData.items || [];
+    if (!rows.length) return 'Add at least one item.';
+    const bad = rows.findIndex((row) => !String(row.description || '').trim());
+    if (bad !== -1) return `Item ${bad + 1} needs a description.`;
+    const badQty = rows.findIndex((row) => !(Number(row.quantity) > 0));
+    if (badQty !== -1) return `Item ${badQty + 1} needs a quantity of at least 1.`;
+    return '';
+  };
+
+  const stepProblems = [getSenderProblem, getReceiverProblem, getItemsProblem];
+
+  const goToStep = (target) => {
+    setSuccessMessage('');
+    setStep(target);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleNext = () => {
+    const problem = stepProblems[step]?.() || '';
+    if (problem) {
+      setSuccessMessage(`Error: ${problem}`);
+      return;
+    }
+    const next = Math.min(step + 1, STEPS.length - 1);
+    setMaxStep((m) => Math.max(m, next));
+    goToStep(next);
+  };
+
+  const handleStepClick = (target) => {
+    if (target <= maxStep) goToStep(target);
+  };
+
   const handleSave = async () => {
     // The "required" attributes do nothing here because the fields are not inside a <form>,
     // so check the receiver details before saving.
-    const problem = getReceiverProblem();
-    if (problem) {
-      setSuccessMessage(`Error: ${problem}`);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
+    for (let i = 0; i < stepProblems.length; i += 1) {
+      const problem = stepProblems[i]();
+      if (problem) {
+        setStep(i);
+        setSuccessMessage(`Error: ${problem}`);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
     }
 
     setLoading(true);
     try {
-      await saveChallan();
-      setSuccessMessage(
-        initialData ? 'Challan updated successfully!' : 'Challan saved successfully!'
-      );
+      const saved = await saveChallan();
+      if (saved) {
+        setSuccessMessage(
+          saved.wasUpdate ? 'Challan updated successfully!' : 'Challan saved successfully!'
+        );
+      }
     } catch (error) {
       console.error('Error saving challan:', error);
       setSuccessMessage(error.message || 'Error saving challan. Please try again.');
@@ -217,6 +272,24 @@ const ChallanForm = ({ initialData = null }) => {
       setLoading(false);
     }
   };
+
+  const handleStartNew = () => {
+    resetForm();
+    setStep(0);
+    setMaxStep(0);
+    setHasScannedDraft(false);
+    setSuccessMessage('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleResetClick = () => {
+    if (window.confirm(initialData ? 'Discard your changes and go back to the saved challan?' : 'Clear everything and start a new challan?')) {
+      handleStartNew();
+      if (initialData) setMaxStep(STEPS.length - 1);
+    }
+  };
+
+  const isSaved = Boolean(savedId);
 
   return (
     <div className={workspace.page}>
@@ -251,21 +324,32 @@ const ChallanForm = ({ initialData = null }) => {
 
       <div className={workspace.formWorkspace}>
         <div className={workspace.formColumn}>
-          <nav className={workspace.sectionNav} aria-label="Challan sections">
-            {[
-              ['challan-details', 'Details'],
-              ['sender-details', 'Sender'],
-              ['receiver-details', 'Recipient'],
-              ['challan-items', 'Items'],
-            ].map(([id, label], index) => (
-              <a key={id} href={`#${id}`}>
-                <span>{index + 1}</span>
-                {label}
-              </a>
-            ))}
-          </nav>
+          <ol className={workspace.stepper} aria-label="Challan steps">
+            {STEPS.map((item, index) => {
+              const state = index === step ? 'current' : index < step || index <= maxStep ? 'done' : 'todo';
+              return (
+                <li key={item.key} className={`${workspace.stepItem} ${workspace['step_' + state]}`}>
+                  <button
+                    type="button"
+                    className={workspace.stepButton}
+                    onClick={() => handleStepClick(index)}
+                    disabled={index > maxStep}
+                    aria-current={index === step ? 'step' : undefined}
+                  >
+                    <span className={workspace.stepNumber}>{state === 'done' && index !== step ? '✓' : index + 1}</span>
+                    <span className={workspace.stepText}>
+                      <strong>{item.label}</strong>
+                      <small>{item.hint}</small>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
 
           <div className={workspace.formSections}>
+            {step === 0 && (
+              <>
       {/* Challan Details */}
       <fieldset id="challan-details" className={`${styles.fieldset} ${workspace.sectionCard}`}>
         <legend className={styles.legend}>Challan Details</legend>
@@ -303,6 +387,10 @@ const ChallanForm = ({ initialData = null }) => {
         />
       </fieldset>
 
+              </>
+            )}
+            {step === 1 && (
+              <>
       {/* Receiver Details */}
       <fieldset id="receiver-details" className={`${styles.fieldset} ${workspace.sectionCard}`}>
         <legend className={styles.legend}>Receiver Details</legend>
@@ -450,6 +538,10 @@ const ChallanForm = ({ initialData = null }) => {
         )}
       </fieldset>
 
+              </>
+            )}
+            {step === 2 && (
+              <>
       {/* Items */}
       <fieldset id="challan-items" className={`${styles.fieldset} ${workspace.sectionCard}`}>
         <legend className={styles.legend}>Items</legend>
@@ -478,34 +570,91 @@ const ChallanForm = ({ initialData = null }) => {
         </div>
       </div>
 
-      {/* Action Buttons */}
-      <div className={`${styles.actionButtons} ${workspace.actionButtons}`}>
-        <button
-          type="button"
-          onClick={() => setShowPreview(true)}
-          className="btn btn-primary"
-          disabled={loading || !challanData.receiverDetails.name}
-          title={!challanData.receiverDetails.name ? 'Please fill receiver name' : ''}
-        >
-          Preview & Print
-        </button>
-        <button
-          type="button"
-          onClick={handleSave}
-          className="btn btn-success"
-          disabled={loading}
-        >
-          {loading ? 'Saving...' : 'Save Challan'}
-        </button>
-        <button
-          type="button"
-          onClick={resetForm}
-          className="btn btn-secondary"
-          disabled={loading}
-        >
-          Reset
-        </button>
-      </div>
+              </>
+            )}
+            {step === 3 && (
+              <fieldset className={`${styles.fieldset} ${workspace.sectionCard}`}>
+                <legend className={styles.legend}>Review &amp; save</legend>
+                <div className={workspace.reviewGrid}>
+                  <div className={workspace.reviewBlock}>
+                    <div className={workspace.reviewHead}>
+                      <h4>Sender</h4>
+                      <button type="button" className={workspace.linkButton} onClick={() => goToStep(0)}>Edit</button>
+                    </div>
+                    <p><strong>{challanData.senderDetails.company || '—'}</strong></p>
+                    <p>{[challanData.senderDetails.address, challanData.senderDetails.city, challanData.senderDetails.pin].filter(Boolean).join(', ') || '—'}</p>
+                  </div>
+                  <div className={workspace.reviewBlock}>
+                    <div className={workspace.reviewHead}>
+                      <h4>Recipient</h4>
+                      <button type="button" className={workspace.linkButton} onClick={() => goToStep(1)}>Edit</button>
+                    </div>
+                    <p><strong>{challanData.receiverDetails.name || '—'}</strong></p>
+                    <p>{[challanData.receiverDetails.address, challanData.receiverDetails.city, challanData.receiverDetails.state, challanData.receiverDetails.pin].filter(Boolean).join(', ') || '—'}</p>
+                    {challanData.receiverDetails.contactNo && <p>{challanData.receiverDetails.contactNo}</p>}
+                  </div>
+                </div>
+                <div className={workspace.reviewBlock}>
+                  <div className={workspace.reviewHead}>
+                    <h4>Items ({challanData.items.length})</h4>
+                    <button type="button" className={workspace.linkButton} onClick={() => goToStep(2)}>Edit</button>
+                  </div>
+                  <ul className={workspace.reviewItems}>
+                    {challanData.items.map((row, index) => (
+                      <li key={index}>
+                        <span>{row.description || '—'}</span>
+                        <span>{row.quantity} × ₹{Number(row.price || 0).toLocaleString('en-IN')}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </fieldset>
+            )}
+
+            <div className={`${styles.actionButtons} ${workspace.actionButtons} ${workspace.wizardNav}`}>
+              {step > 0 && (
+                <button type="button" className="btn btn-secondary" onClick={() => goToStep(step - 1)} disabled={loading}>
+                  ← Back
+                </button>
+              )}
+              {step < STEPS.length - 1 ? (
+                <button type="button" className="btn btn-primary" onClick={handleNext}>
+                  Next: {STEPS[step + 1].label} →
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setShowPreview(true)}
+                    className="btn btn-primary"
+                    disabled={loading || !challanData.receiverDetails.name}
+                  >
+                    Preview &amp; Print
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSave}
+                    className="btn btn-success"
+                    disabled={loading || (isSaved && !hasUnsavedChanges)}
+                    title={
+                      isSaved && !hasUnsavedChanges
+                        ? 'Make a change to this challan before updating.'
+                        : undefined
+                    }
+                  >
+                    {loading ? 'Saving...' : isSaved ? 'Update Challan' : 'Save Challan'}
+                  </button>
+                  {isSaved && !initialData && (
+                    <button type="button" onClick={handleStartNew} className="btn btn-secondary" disabled={loading}>
+                      + New challan
+                    </button>
+                  )}
+                </>
+              )}
+              <button type="button" onClick={handleResetClick} className="btn btn-secondary" disabled={loading}>
+                {initialData ? 'Discard changes' : 'Reset'}
+              </button>
+            </div>
           </div>
         </div>
 

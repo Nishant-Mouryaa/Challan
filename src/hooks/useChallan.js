@@ -1,7 +1,12 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { generateChallanNumber } from '../utils/generateChallanNumber';
 import { convertAmountToWords } from '../utils/amountInWords';
 import { authenticatedFetch } from '../lib/supabaseClient';
+
+const serializeChallan = (data) => {
+  const { id, createdAt, updatedAt, ...editableData } = data || {};
+  return JSON.stringify(editableData);
+};
 
 export const useChallan = (initialData = null) => {
   const [challanData, setChallanData] = useState(
@@ -43,6 +48,13 @@ export const useChallan = (initialData = null) => {
   );
 
   const [savedChallans, setSavedChallans] = useState([]);
+  // Once a challan has been saved, every later save must UPDATE it instead of creating a copy.
+  const [savedId, setSavedId] = useState(initialData?.id ?? null);
+  const savedIdRef = useRef(initialData?.id ?? null);
+  const savedSnapshotRef = useRef(
+    initialData?.id ? serializeChallan(initialData) : null
+  );
+  const savingRef = useRef(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -51,33 +63,38 @@ export const useChallan = (initialData = null) => {
   }, []);
 
   const saveChallan = useCallback(async () => {
+    // Ignore a second click while a save is still running (prevents double-create).
+    if (savingRef.current) return null;
+    savingRef.current = true;
     setLoading(true);
     setError(null);
     try {
+      const existingId = savedIdRef.current;
       const response = await authenticatedFetch(
-        initialData?.id ? `/api/challans/${initialData.id}` : '/api/challans',
+        existingId ? `/api/challans/${existingId}` : '/api/challans',
         {
-        method: initialData?.id ? 'PUT' : 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(challanData),
+          method: existingId ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(challanData),
         }
       );
 
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Failed to save challan');
 
-      const savedData = result;
-      setSavedChallans((prev) => [savedData, ...prev]);
-      return savedData;
+      savedIdRef.current = result.id;
+      setSavedId(result.id);
+      savedSnapshotRef.current = serializeChallan(challanData);
+      setSavedChallans((prev) => [result, ...prev.filter((item) => item.id !== result.id)]);
+      return { ...result, wasUpdate: Boolean(existingId) };
     } catch (err) {
       setError(err.message);
       throw err;
     } finally {
+      savingRef.current = false;
       setLoading(false);
     }
-  }, [challanData, initialData]);
+  }, [challanData]);
 
   const updateChallanData = useCallback((updates) => {
     setChallanData((prev) => ({
@@ -137,43 +154,32 @@ export const useChallan = (initialData = null) => {
     }));
   }, []);
 
+  const blankChallan = () => ({
+    challanNo: generateChallanNumber(),
+    date: new Date().toISOString().split('T')[0],
+    senderId: 1,
+    senderDetails: {
+      company: '', careOf: '', address: '', area: '', city: '', pin: '',
+      state: '', contactNo: '', email: '',
+    },
+    receiverDetails: {
+      clientId: null, name: '', contactPerson: '', address: '', city: '',
+      state: '', pin: '', contactNo: '', email: '',
+    },
+    items: [{ sNo: 1, description: '', quantity: 1, price: 0 }],
+  });
+
+  // Editing: Reset goes back to the challan as loaded. Creating: start a brand-new challan.
   const resetForm = useCallback(() => {
-    setChallanData({
-      challanNo: generateChallanNumber(),
-      date: new Date().toISOString().split('T')[0],
-      senderId: 1,
-      senderDetails: {
-        company: '',
-        careOf: '',
-        address: '',
-        area: '',
-        city: '',
-        pin: '',
-        state: '',
-        contactNo: '',
-        email: '',
-      },
-      receiverDetails: {
-        clientId: null,
-        name: '',
-        contactPerson: '',
-        address: '',
-        city: '',
-        state: '',
-        pin: '',
-        contactNo: '',
-        email: '',
-      },
-      items: [
-        {
-          sNo: 1,
-          description: '',
-          quantity: 1,
-          price: 0,
-        },
-      ],
-    });
-  }, []);
+    if (initialData?.id) {
+      setChallanData(initialData);
+      return;
+    }
+    savedIdRef.current = null;
+    savedSnapshotRef.current = null;
+    setSavedId(null);
+    setChallanData(blankChallan());
+  }, [initialData]);
 
   const getAmountInWords = useCallback(() => {
     const total = calculateTotal(challanData.items);
@@ -183,9 +189,14 @@ export const useChallan = (initialData = null) => {
   const getTotalAmount = useCallback(() => {
     return calculateTotal(challanData.items);
   }, [challanData.items, calculateTotal]);
+  const hasUnsavedChanges = Boolean(
+    savedId && savedSnapshotRef.current !== serializeChallan(challanData)
+  );
 
   return {
     challanData,
+    savedId,
+    hasUnsavedChanges,
     savedChallans,
     loading,
     error,

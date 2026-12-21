@@ -790,3 +790,73 @@
 .saveClientBox {
   margin-top: 14px;
 }
+/* ---------- Wizard stepper ---------- */
+.stepper {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 18px;
+  padding: 8px;
+  list-style: none;
+  background: #fff;
+  border: 1px solid var(--color-border-light, #e7eaee);
+  border-radius: 10px;
+}
+
+.stepItem { min-width: 0; }
+
+.stepButton {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: var(--color-gray-600, #6b7380);
+  cursor: pointer;
+}
+
+.stepButton:disabled { cursor: not-allowed; opacity: 0.55; }
+
+.stepNumber {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--color-gray-100, #f1f3f5);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.stepText { display: flex; flex-direction: column; min-width: 0; }
+.stepText strong { font-size: 13px; }
+.stepText small { font-size: 11px; color: var(--color-gray-500, #8c94a0); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.step_current .stepButton { background: var(--color-red-pale, #fcedef); color: var(--color-red-primary, #c41e3a); }
+.step_current .stepNumber { background: var(--color-red-primary, #c41e3a); color: #fff; }
+.step_done .stepNumber { background: #e6f4ea; color: #067647; }
+.step_done .stepButton:hover { background: var(--color-gray-50, #f8f9fa); }
+
+.wizardNav { margin-top: 18px; }
+
+.reviewGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+.reviewBlock { padding: 14px; border: 1px solid var(--color-gray-200, #e7eaee); border-radius: 8px; background: var(--color-gray-50, #f8f9fa); }
+.reviewBlock p { margin: 3px 0; font-size: 13px; color: var(--color-gray-700, #4f5663); }
+.reviewHead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.reviewHead h4 { margin: 0; font-size: 13px; }
+.linkButton { background: none; border: 0; padding: 0; color: var(--color-red-primary, #c41e3a); font-size: 12px; font-weight: 600; cursor: pointer; }
+.reviewItems { list-style: none; margin: 0; padding: 0; }
+.reviewItems li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px dashed var(--color-gray-200, #e7eaee); font-size: 13px; }
+.reviewItems li:last-child { border-bottom: 0; }
+
+@media (max-width: 760px) {
+  .stepper { grid-template-columns: repeat(4, auto); overflow-x: auto; }
+  .stepText small { display: none; }
+  .stepButton { padding: 8px; }
+  .reviewGrid { grid-template-columns: 1fr; }
+}

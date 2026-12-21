@@ -92,6 +92,13 @@ export function isSameClient(existing = {}, incoming = {}) {
   return normalizeText(existing.address) === normalizeText(incoming.address);
 }
 
+// Same sender = same company AND same PIN (or same address when a PIN is missing).
+export function isSameSender(existing = {}, incoming = {}) {
+  if (normalizeText(existing.company) !== normalizeText(incoming.company)) return false;
+  if (existing.pin && incoming.pin) return existing.pin === incoming.pin;
+  return normalizeText(existing.address) === normalizeText(incoming.address);
+}
+
 function toRecord(row) {
   const { legacyId, ...payload } = row.payload;
   return { ...payload, id: legacyId ?? row.id };
@@ -144,6 +151,24 @@ export async function handleBusinessRecords(req, res, kind) {
       }
     }
 
+    if (kind === 'sender') {
+      const { data: existing, error: lookupError } = await supabase
+        .from('business_records')
+        .select('id, payload')
+        .eq('workspace_id', access.workspace.id)
+        .eq('kind', 'sender');
+
+      if (lookupError) throw lookupError;
+
+      const duplicate = existing.find((row) => isSameSender(row.payload, payload));
+      if (duplicate) {
+        return res.status(409).json({
+          error: 'A saved sender with the same company and PIN already exists.',
+          existing: toRecord(duplicate),
+        });
+      }
+    }
+
     const { data, error } = await supabase
       .from('business_records')
       .insert({
@@ -165,5 +190,75 @@ export async function handleBusinessRecords(req, res, kind) {
           ? error.message
           : `Unable to load or save ${kind} records`,
     });
+  }
+}
+
+// PUT (update) and DELETE for a single saved record, e.g. /api/senders/12.
+// The id the UI sees is payload.legacyId when present, otherwise the row id.
+export async function handleBusinessRecordItem(req, res, kind) {
+  if (!['PUT', 'DELETE'].includes(req.method)) {
+    res.setHeader('Allow', 'PUT, DELETE');
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  const access = await requireWorkspace(req, res);
+  if (!access) return;
+
+  try {
+    const supabase = getSupabaseAdmin();
+    const wanted = String(req.query.id);
+
+    const { data: rows, error: lookupError } = await supabase
+      .from('business_records')
+      .select('id, payload')
+      .eq('workspace_id', access.workspace.id)
+      .eq('kind', kind);
+    if (lookupError) throw lookupError;
+
+    const current = rows.find((row) => String(row.payload?.legacyId ?? row.id) === wanted);
+    if (!current) return res.status(404).json({ error: `Saved ${kind} not found` });
+
+    if (req.method === 'DELETE') {
+      const { error } = await supabase
+        .from('business_records')
+        .delete()
+        .eq('id', current.id)
+        .eq('workspace_id', access.workspace.id);
+      if (error) throw error;
+      return res.status(200).json({ success: true });
+    }
+
+    const { record: payload, error: validationError } = normalizeRecord(kind, req.body);
+    if (!payload) return res.status(400).json({ error: validationError || GENERIC_ERROR });
+
+    if (kind === 'sender') {
+      const clash = rows.find(
+        (row) => row.id !== current.id && isSameSender(row.payload, payload)
+      );
+      if (clash) {
+        return res.status(409).json({
+          error: 'Another saved sender with the same company and PIN already exists.',
+          existing: toRecord(clash),
+        });
+      }
+    }
+
+    const nextPayload =
+      current.payload?.legacyId !== undefined
+        ? { ...payload, legacyId: current.payload.legacyId }
+        : payload;
+
+    const { data, error } = await supabase
+      .from('business_records')
+      .update({ payload: nextPayload })
+      .eq('id', current.id)
+      .eq('workspace_id', access.workspace.id)
+      .select('id, payload')
+      .single();
+    if (error) throw error;
+    return res.status(200).json(toRecord(data));
+  } catch (error) {
+    console.error(`Error updating ${kind} record:`, error);
+    return res.status(error.statusCode || 500).json({ error: `Unable to update ${kind} record` });
   }
 }
