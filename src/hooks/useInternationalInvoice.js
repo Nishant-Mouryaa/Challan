@@ -170,11 +170,21 @@ export const useInternationalInvoice = (initialData = null) => {
     setInvoiceData((prev) => withBoxTotals({ ...prev, volDivisor: Number(divisor) || DEFAULT_VOL_DIVISOR }));
   }, []);
 
-  const addItem = useCallback(() => {
-    setInvoiceData((prev) => ({
-      ...prev,
-      items: [...prev.items, { ...EMPTY_ITEM }],
-    }));
+  const addItem = useCallback((product = null) => {
+    setInvoiceData((prev) => {
+      const template = product && typeof product === 'object' ? product : {};
+      const item = { ...EMPTY_ITEM, ...template };
+      item.details = buildItemDetails(item, prev.mode);
+      const items = [...prev.items];
+      // Use the initial untouched row when adding a catalogue product.
+      const first = items[0];
+      const blank = items.length === 1 && first && Object.entries(first).every(([key, value]) =>
+        key === 'details' || value === '' || value == null || value === EMPTY_ITEM[key]
+      );
+      if (product && blank) items[0] = item;
+      else items.push(item);
+      return { ...prev, items, totalAmount: calculateTotal(items) };
+    });
   }, []);
 
   const removeItem = useCallback((index) => {

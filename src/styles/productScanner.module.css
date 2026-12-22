@@ -1,0 +1,169 @@
+.dialog {
+  width: min(540px, calc(100vw - 24px));
+  max-height: min(90dvh, 900px);
+  margin: auto;
+  padding: 20px;
+  overflow-y: auto;
+  color: var(--color-text-primary, #1b1f27);
+  background: #fff;
+  border: 1px solid #d5d9df;
+  border-radius: 18px;
+  box-shadow: 0 16px 40px rgba(16, 24, 40, .2);
+}
+
+.dialog::backdrop {
+  background: rgba(17, 24, 39, .55);
+}
+
+.header, .actions, .result, .lookup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.header, .result {
+  justify-content: space-between;
+}
+
+.header {
+  margin-bottom: 16px;
+}
+
+.header h2 {
+  margin: 0;
+  font-size: 21px;
+}
+
+.actions {
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+
+.primary, .secondary {
+  min-height: 44px;
+  padding: 9px 14px;
+  border: 1px solid #d5d9df;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.primary {
+  color: #fff;
+  background: var(--color-red-primary, #c41e3a);
+  border-color: var(--color-red-primary, #c41e3a);
+}
+
+.secondary {
+  color: #343a45;
+  background: #fff;
+}
+
+.primary:disabled, .secondary:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 14px 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.field input, .field textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  color: inherit;
+  background: #fff;
+  border: 1px solid #d5d9df;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.field textarea {
+  min-height: 80px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: var(--color-red-primary, #c41e3a);
+}
+
+.lookup {
+  flex-wrap: wrap;
+}
+
+.lookup small, .hint, .result small {
+  color: #5a6270;
+  font-size: 13px;
+}
+
+.error {
+  padding: 10px;
+  color: #8b1730;
+  background: #fcedef;
+  border-radius: 8px;
+}
+
+.cameraFrame {
+  position: relative;
+  overflow: hidden;
+  background: #161a22;
+  border-radius: 12px;
+  aspect-ratio: 4 / 3;
+}
+
+.video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.scanGuide {
+  position: absolute;
+  inset: 32% 8%;
+  border: 2px solid #fff;
+  border-radius: 8px;
+  pointer-events: none;
+}
+
+.result {
+  flex-wrap: wrap;
+  padding: 12px 0;
+  border-bottom: 1px solid #e7eaee;
+}
+
+.result small {
+  display: block;
+}
+
+@media screen and (max-width: 600px) {
+  .dialog {
+    width: calc(100vw - 16px);
+    max-height: 92dvh;
+    padding: 14px;
+  }
+
+  .actions > button {
+    flex: 1;
+  }
+}

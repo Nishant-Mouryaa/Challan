@@ -893,14 +893,6 @@
 }
 
 @media print {
-  body {
-    background: #fff;
-  }
-
-  :global(#__next) {
-    display: none;
-  }
-
   .printPortal {
     display: block !important;
     position: absolute;

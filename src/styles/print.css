@@ -9,6 +9,10 @@
 }
 
 @media print {
+  body.printing-insurance-declaration #__next {
+    display: none;
+  }
+
   * {
     -webkit-print-color-adjust: exact !important;
     color-adjust: exact !important;

@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 import s from '../styles/invoiceWorkspace.module.css';
 
 import { getMode } from '../data/invoiceModes';
 import HsnCodeLookup from './HsnCodeLookup';
+import InvoiceProductPicker from './InvoiceProductPicker';
 import { formatMoney } from '../data/currencies';
 
 const numberValue = (value) => {
@@ -27,6 +28,7 @@ const InternationalInvoiceItems = ({
   const mode = getMode(modeId);
   const itemFields = mode?.itemFields || [];
   const hasBoxes = boxes.length > 0;
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   return (
     <div className={s.items}>
@@ -41,15 +43,27 @@ const InternationalInvoiceItems = ({
           </p>
         </div>
 
+        <div className={s.itemHeaderActions}>
         <button
           type="button"
           className={`${s.button} ${s.secondaryButton}`}
-          onClick={onAddItem}
+          onClick={() => setPickerOpen(true)}
+          disabled={disabled}
+        >
+          Scan / catalogue
+        </button>
+        <button
+          type="button"
+          className={`${s.button} ${s.secondaryButton}`}
+          onClick={() => onAddItem()}
           disabled={disabled}
         >
           + Add item
         </button>
+        </div>
       </div>
+
+      {pickerOpen && <InvoiceProductPicker onAdd={onAddItem} onClose={() => setPickerOpen(false)} />}
 
       <div className={s.itemCards}>
         {items.map((item, index) => {
@@ -360,7 +374,7 @@ const InternationalInvoiceItems = ({
       <button
         type="button"
         className={s.addItemButton}
-        onClick={onAddItem}
+        onClick={() => onAddItem()}
         disabled={disabled}
       >
         + Add another line item
