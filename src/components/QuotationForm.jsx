@@ -4,6 +4,7 @@ import Link from 'next/link';
 import workspace from '../styles/challanWorkspace.module.css';
 import styles from '../styles/quotation.module.css';
 import QuotationDocument from './QuotationDocument';
+import MobilePreview from './Layout/MobilePreview';
 import ClientSelector from './ClientSelector';
 import { authenticatedFetch } from '../lib/supabaseClient';
 import { downloadQuotationPdf, quotationFileName } from '../utils/quotationPdf';
@@ -841,9 +842,11 @@ const QuotationForm = ({ initialData = null }) => {
             <h2>
               Preview <span>A4 · exactly what you will print or download</span>
             </h2>
-            <ScaledPreview>
-              <QuotationDocument data={data} screen />
-            </ScaledPreview>
+            <MobilePreview>
+              <ScaledPreview>
+                <QuotationDocument data={data} screen />
+              </ScaledPreview>
+            </MobilePreview>
           </div>
         </aside>
       </div>

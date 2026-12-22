@@ -211,6 +211,7 @@ const Sidebar = ({
       )}
 
       <aside
+        id="application-sidebar"
         className={[
           styles.sidebar,
           styles.sidebarPolished,

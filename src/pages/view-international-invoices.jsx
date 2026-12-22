@@ -1045,7 +1045,7 @@ export default function ViewInternationalInvoices() {
                             </span>
                           </td>
 
-                          <td>
+                          <td data-label="Recipient">
                             <strong className={s.recipientName}>
                               {invoice.consigneeDetails?.name ||
                                 'Not provided'}
@@ -1058,14 +1058,14 @@ export default function ViewInternationalInvoices() {
                             )}
                           </td>
 
-                          <td>
+                          <td data-label="Destination">
                             <span className={s.countryBadge}>
                               {invoice.consigneeDetails?.country ||
                                 '—'}
                             </span>
                           </td>
 
-                          <td className={s.numeric}>
+                          <td className={s.numeric} data-label="Invoice value">
                             <strong>
                               {formatAmount(
                                 getInvoiceTotal(invoice)

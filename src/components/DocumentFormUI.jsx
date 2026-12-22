@@ -1,9 +1,20 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import styles from '../styles/invoiceWorkspace.module.css';
 
 export function DocumentWizardSteps({ steps, activeStep, onStepChange, label, disabled = false }) {
+  const navRef = useRef(null);
+
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav || !window.matchMedia('(max-width: 767px)').matches) return;
+    const current = nav.children[activeStep];
+    if (!current) return;
+    const offset = current.getBoundingClientRect().left - nav.getBoundingClientRect().left;
+    nav.scrollTo({ left: nav.scrollLeft + offset - 8, behavior: 'auto' });
+  }, [activeStep]);
+
   return (
-    <nav className={styles.wizardNav} aria-label={label} style={{ '--step-count': steps.length }}>
+    <nav ref={navRef} className={styles.wizardNav} aria-label={label} style={{ '--step-count': steps.length }}>
       {steps.map((item, index) => (
         <button
           key={item.key}

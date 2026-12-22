@@ -4,6 +4,7 @@ import Link from 'next/link';
 import workspace from '../styles/challanWorkspace.module.css';
 import styles from '../styles/insuranceDeclaration.module.css';
 import InsuranceDeclarationPreview from './InsuranceDeclarationPreview';
+import MobilePreview from './Layout/MobilePreview';
 import { authenticatedFetch } from '../lib/supabaseClient';
 
 const PRINT_CLASS = 'printing-insurance-declaration';
@@ -450,9 +451,11 @@ const InsuranceDeclarationForm = ({ initialData = null }) => {
         <aside className={styles.previewColumn}>
           <div className={styles.previewSticky}>
             <h2>Print preview</h2>
-            <div className={styles.previewFrame}>
-              <InsuranceDeclarationPreview data={data} />
-            </div>
+            <MobilePreview>
+              <div className={styles.previewFrame}>
+                <InsuranceDeclarationPreview data={data} />
+              </div>
+            </MobilePreview>
           </div>
         </aside>
       </div>

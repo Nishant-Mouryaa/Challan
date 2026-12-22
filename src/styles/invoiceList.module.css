@@ -501,6 +501,72 @@
   white-space: nowrap;
 }
 
+@media screen and (max-width: 767px) {
+  .page {
+    padding: 0;
+  }
+
+  .listCard .tableScroller {
+    overflow: visible;
+    padding: 12px;
+  }
+
+  .listCard .table,
+  .listCard .table tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .listCard .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  .listCard .table tbody tr {
+    display: block;
+    margin-bottom: 10px;
+    padding: 14px;
+    border: 1px solid var(--color-border-default);
+    border-radius: 14px;
+  }
+
+  .listCard .table tbody td {
+    display: block;
+    padding: 5px 0;
+    border: 0;
+    font-size: 14px;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .listCard .table tbody td:first-child {
+    margin-bottom: 5px;
+    padding: 0 0 10px;
+    border-bottom: 1px solid var(--color-border-light);
+  }
+
+  .listCard .table td[data-label]::before {
+    content: attr(data-label) " · ";
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .listCard .rowActions {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .listCard .actionButton {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 .invoiceLink {
   padding: 0;
 

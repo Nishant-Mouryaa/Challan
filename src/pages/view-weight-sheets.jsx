@@ -184,9 +184,9 @@ export default function ViewWeightSheets() {
                           </button>
                           <span className={s.subtext}>{formatSheetDate(sheet.date)}</span>
                         </td>
-                        <td>{sheet.location || '—'}</td>
-                        <td>{sheet.boxCount ?? '—'}</td>
-                        <td>{sheet.mode === 'pen' ? 'Blank, fill by pen' : 'Entered in system'}</td>
+                        <td data-label="Location">{sheet.location || '—'}</td>
+                        <td data-label="Boxes">{sheet.boxCount ?? '—'}</td>
+                        <td data-label="Type">{sheet.mode === 'pen' ? 'Blank, fill by pen' : 'Entered in system'}</td>
                         <td>
                           <div className={s.rowActions}>
                             <button

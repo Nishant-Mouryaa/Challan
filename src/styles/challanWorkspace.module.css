@@ -936,6 +936,164 @@
   background: #748197;
 }
 
+@media screen and (max-width: 767px) {
+  .page,
+  .listPage,
+  .challanPage {
+    padding: 0;
+  }
+
+  .listHeader,
+  .pageHeader,
+  .challanPage .pageHeader {
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .listActions,
+  .listActions > .button {
+    width: auto;
+  }
+
+  .listActions > .primaryButton {
+    flex: 1;
+  }
+
+  .statsGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .statCard {
+    align-items: flex-start;
+    padding: 10px;
+  }
+
+  .statCard .statIcon {
+    display: none;
+  }
+
+  .statCard strong {
+    overflow-wrap: anywhere;
+    font-size: 18px;
+  }
+
+  .libraryHeader,
+  .searchBar {
+    padding: 14px;
+  }
+
+  .searchBar input {
+    min-height: 46px;
+    font-size: 16px;
+  }
+
+  .tableScroller {
+    overflow: visible;
+    padding: 12px;
+  }
+
+  .challanTable,
+  .challanTable tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .challanTable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  .challanTable tbody tr {
+    display: block;
+    margin-bottom: 10px;
+    padding: 14px;
+    border: 1px solid var(--color-border-default);
+    border-radius: 14px;
+  }
+
+  .challanTable tbody tr:last-child {
+    margin-bottom: 0;
+  }
+
+  .challanTable tbody td,
+  .challanTable tbody tr:last-child td {
+    display: block;
+    padding: 5px 0;
+    border: 0;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+
+  .challanTable td:first-child {
+    padding: 0 0 10px;
+    margin-bottom: 5px;
+    border-bottom: 1px solid var(--color-border-light);
+  }
+
+  .challanTable td[data-label]::before {
+    content: attr(data-label) " · ";
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .challanNoButton {
+    font-size: 16px;
+  }
+
+  .rowActions {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 6px;
+  }
+
+  .actionButton,
+  .rowButton,
+  .rowButtonDanger,
+  .button {
+    min-height: 44px;
+    font-size: 14px;
+  }
+
+  .sectionCard {
+    min-width: 0;
+    padding: 16px;
+  }
+
+  .sectionCard :global(label) {
+    font-size: 14px;
+  }
+
+  .sectionCard :global(input:not([type='checkbox']):not([type='radio'])),
+  .sectionCard :global(select),
+  .sectionCard :global(textarea) {
+    min-height: 46px;
+    font-size: 16px;
+  }
+
+  .challanPage .stepper {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    overflow: visible;
+  }
+
+  .challanPage .stepButton {
+    flex-direction: column;
+    gap: 4px;
+    min-height: 60px;
+    padding: 5px 2px;
+    text-align: center;
+  }
+
+  .challanPage .stepText strong {
+    font-size: 11px;
+    white-space: normal;
+  }
+}
+
 .challanPage .stepper {
   gap: 4px;
   margin-bottom: 20px;
@@ -1398,5 +1556,38 @@
   .challanPage .sectionCard :global(textarea),
   .challanPage .wizardNav :global(button) {
     transition: none;
+  }
+}
+
+@media screen and (max-width: 767px) {
+  .challanPage {
+    padding: 0;
+    background: none;
+  }
+
+  .challanPage .stepper {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    overflow: visible;
+  }
+
+  .challanPage .stepButton {
+    flex-direction: column;
+    gap: 4px;
+    min-height: 60px;
+    padding: 5px 2px;
+    text-align: center;
+  }
+
+  .challanPage .stepText strong {
+    font-size: 11px;
+    white-space: normal;
+  }
+
+  .challanPage .wizardNav {
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .challanPage .wizardNav :global(button) {
+    min-height: 44px;
   }
 }

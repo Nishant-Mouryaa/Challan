@@ -183,8 +183,8 @@ export default function ViewQuotations() {
                           </button>
                           <span className={s.subtext}>{formatQuotationDate(quotation.date)}</span>
                         </td>
-                        <td>{quotation.toCompany || '—'}</td>
-                        <td>{quotation.toName || '—'}</td>
+                        <td data-label="Company">{quotation.toCompany || '—'}</td>
+                        <td data-label="Attention">{quotation.toName || '—'}</td>
                         <td>
                           <div className={s.rowActions}>
                             <button

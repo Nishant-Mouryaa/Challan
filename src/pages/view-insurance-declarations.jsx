@@ -123,10 +123,10 @@ export default function ViewInsuranceDeclarations() {
                           </Link>
                           <div className={s.subText}>{record.declarationDate}</div>
                         </td>
-                        <td>{record.customerName || '—'}</td>
-                        <td>{record.cnoteNo || '—'}</td>
-                        <td>{record.origin || record.destination ? `${record.origin || '—'} → ${record.destination || '—'}` : '—'}</td>
-                        <td>{record.insuranceStatus === 'insured' ? 'Insured' : 'Not insured'}</td>
+                        <td data-label="Customer">{record.customerName || '—'}</td>
+                        <td data-label="C/N No.">{record.cnoteNo || '—'}</td>
+                        <td data-label="Route">{record.origin || record.destination ? `${record.origin || '—'} → ${record.destination || '—'}` : '—'}</td>
+                        <td data-label="Insurance">{record.insuranceStatus === 'insured' ? 'Insured' : 'Not insured'}</td>
                         <td>
                           <div className={s.rowActions}>
                             <Link href={`/edit-insurance-declaration?id=${record.id}`} className={`${s.button} ${s.rowButton}`}>Open</Link>

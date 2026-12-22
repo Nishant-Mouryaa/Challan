@@ -362,3 +362,23 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+@media screen and (max-width: 767px) {
+  .card {
+    padding: 16px;
+    border-radius: 16px;
+  }
+
+  .field,
+  .subLabel {
+    font-size: 14px;
+  }
+
+  .itemBox {
+    padding: 14px;
+  }
+
+  .headerActions {
+    justify-content: flex-start;
+  }
+}

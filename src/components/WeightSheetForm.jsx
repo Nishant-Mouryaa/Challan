@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import workspace from '../styles/challanWorkspace.module.css';
 import styles from '../styles/weightSheet.module.css';
 import WeightSheetPreview from './WeightSheetPreview';
+import MobilePreview from './Layout/MobilePreview';
 import { authenticatedFetch } from '../lib/supabaseClient';
 import {
   DEFAULT_MIN_CHARGEABLE,
@@ -471,9 +472,11 @@ const WeightSheetForm = ({ initialData = null }) => {
 
       <section className={`${styles.card} ${styles.wideCard}`} aria-labelledby="ws-preview">
         <h2 id="ws-preview" className={styles.cardTitle}>Preview</h2>
-        <div className={styles.previewScroll}>
-          <WeightSheetPreview {...sheetProps} />
-        </div>
+        <MobilePreview>
+          <div className={styles.previewScroll}>
+            <WeightSheetPreview {...sheetProps} />
+          </div>
+        </MobilePreview>
       </section>
 
       {/* A second copy that is only visible when printing, placed outside the app layout so it paginates cleanly. */}

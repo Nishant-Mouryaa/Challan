@@ -54,6 +54,10 @@ const Header = ({ isOpen, setIsOpen }) => {
           <Icon name="menu" size={20} />
         </button>
 
+        <Link href="/" className={styles.mobileBrand} aria-label="easyOp dashboard">
+          <Icon name="package" size={21} />
+        </Link>
+
         <div className={styles.headerTitle}>
           <span className={styles.headerTitleText}>{title}</span>
         </div>
@@ -67,6 +71,14 @@ const Header = ({ isOpen, setIsOpen }) => {
             Sign out
           </button>
         </div>
+        <details className={styles.mobileAccount}>
+          <summary aria-label="Account menu"><Icon name="user" size={20} /></summary>
+          <div className={styles.mobileAccountMenu}>
+            <strong>{workspace?.name || 'Workspace'}</strong>
+            <Link href="/settings" onClick={(event) => event.currentTarget.closest('details')?.removeAttribute('open')}>Business setup</Link>
+            <button type="button" onClick={handleSignOut}>Sign out</button>
+          </div>
+        </details>
       </div>
       {signOutError && <span role="alert">{signOutError}</span>}
     </header>

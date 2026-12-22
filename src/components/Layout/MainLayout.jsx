@@ -1,12 +1,27 @@
 import React, { useEffect, useState } from 'react';
 import Sidebar from './Sidebar';
 import Header from './Header';
+import MobileNavigation from './MobileNavigation';
 import styles from '../../styles/layout.module.css';
 
 const MainLayout = ({ children }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [sidebarPreferenceLoaded, setSidebarPreferenceLoaded] = useState(false);
+
+  useEffect(() => {
+    if (!sidebarOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const closeOnDesktop = () => { if (desktop.matches) setSidebarOpen(false); };
+    desktop.addEventListener('change', closeOnDesktop);
+    closeOnDesktop();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      desktop.removeEventListener('change', closeOnDesktop);
+    };
+  }, [sidebarOpen]);
 
   useEffect(() => {
     try {
@@ -51,6 +66,7 @@ const MainLayout = ({ children }) => {
           <div className={styles.contentInner}>{children}</div>
         </main>
       </div>
+      <MobileNavigation menuOpen={sidebarOpen} onMenuToggle={() => setSidebarOpen((open) => !open)} />
     </div>
   );
 };

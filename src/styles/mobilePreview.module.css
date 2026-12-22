@@ -1,0 +1,30 @@
+.toggle {
+  display: none;
+}
+
+.expanded,
+.collapsed {
+  display: block;
+}
+
+@media screen and (max-width: 767px) {
+  .toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    margin-bottom: 12px;
+    color: var(--color-red-primary);
+    background: var(--color-red-pale);
+    border: 1px solid var(--color-border-light);
+    border-radius: 10px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .collapsed {
+    display: none;
+  }
+}

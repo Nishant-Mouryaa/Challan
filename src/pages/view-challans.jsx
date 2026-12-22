@@ -268,9 +268,9 @@ export default function ViewChallans() {
                             {formatDate(challan.date)}
                           </span>
                         </td>
-                        <td>{challan.receiverDetails?.name || '—'}</td>
-                        <td>{challan.receiverDetails?.city || '—'}</td>
-                        <td>
+                        <td data-label="Recipient">{challan.receiverDetails?.name || '—'}</td>
+                        <td data-label="City">{challan.receiverDetails?.city || '—'}</td>
+                        <td data-label="Total value">
                           <strong>₹{formatAmount(challanTotal(challan))}</strong>
                         </td>
                         <td>
