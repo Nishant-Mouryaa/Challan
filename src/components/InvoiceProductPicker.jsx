@@ -3,9 +3,10 @@ import { authenticatedFetch } from '../lib/supabaseClient';
 import { displayBarcode as readable, normalizeBarcode } from '../utils/retailBarcode.mjs';
 import RetailBarcodeCamera from './RetailBarcodeCamera';
 import HsnCodeLookup from './HsnCodeLookup';
+import { suggestClassification } from '../utils/productCategory.mjs';
 import s from '../styles/productScanner.module.css';
 
-const emptyProduct = () => ({ barcode: '', description: '', hsnCode: '' });
+const emptyProduct = () => ({ barcode: '', description: '', hsnCode: '', category: '' });
 export default function InvoiceProductPicker({ onAdd, onClose }) {
   const dialogRef = useRef(null);
   const [products, setProducts] = useState([]);
@@ -21,6 +22,9 @@ export default function InvoiceProductPicker({ onAdd, onClose }) {
   const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [sourceCategory, setSourceCategory] = useState('');
+  // The HSN we filled in ourselves. A code the user typed is never overwritten.
+  const autoHsn = useRef('');
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -43,7 +47,9 @@ export default function InvoiceProductPicker({ onAdd, onClose }) {
 
   const openForm = (product, isManage = false) => {
     setCamera(false);
-    setForm({ barcode: readable(product.barcode), description: product.description || '', hsnCode: product.hsnCode || '' });
+    setForm({ barcode: readable(product.barcode), description: product.description || '', hsnCode: product.hsnCode || '', category: product.category || '' });
+    setSourceCategory('');
+    autoHsn.current = '';
     setEditingId(product.id ?? null);
     setConfirmed(Boolean(product.id));
     setRemember(true);
@@ -62,7 +68,7 @@ export default function InvoiceProductPicker({ onAdd, onClose }) {
     openForm(existing || { ...emptyProduct(), barcode: value });
   };
 
-  const lookupFood = async () => {
+  const lookupProduct = async () => {
     const normalized = normalizeBarcode(form.barcode);
     if (!normalized) return;
     setBusy(true);
@@ -71,11 +77,24 @@ export default function InvoiceProductPicker({ onAdd, onClose }) {
       const response = await authenticatedFetch(`/api/invoice-products?lookup=${normalized}`);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
-      if (!data.found) throw new Error('No food product found. Enter its description manually.');
-      setForm((current) => ({ ...current, description: data.description }));
+      if (!data.found) throw new Error('Product not found. Type its name and a category and HSN will be suggested.');
+      setSourceCategory(data.sourceCategory);
+      applyDescription(data.description, data.sourceCategory);
       setConfirmed(false);
-    } catch (err) { setError(err.message || 'Food lookup unavailable.'); }
+    } catch (err) { setError(err.message || 'Product lookup unavailable.'); }
     finally { setBusy(false); }
+  };
+
+  // Updates the name, category and (only if empty or auto-filled) the HSN code.
+  const applyDescription = (description, source) => {
+    const suggestion = suggestClassification(description, source);
+    setForm((current) => {
+      const replace = !editingId && (!current.hsnCode || current.hsnCode === autoHsn.current);
+      const hsnCode = replace ? suggestion?.hsnCode || '' : current.hsnCode;
+      if (replace) autoHsn.current = hsnCode;
+      return { ...current, description, hsnCode, category: suggestion?.category || '' };
+    });
+    setConfirmed(false);
   };
 
   const save = async () => {
@@ -124,8 +143,10 @@ export default function InvoiceProductPicker({ onAdd, onClose }) {
     setConfirmed(false);
   };
   const matches = products.filter((p) =>
-    `${p.description} ${p.hsnCode} ${readable(p.barcode)}`.toLowerCase().includes(query.toLowerCase().trim())
+    `${p.description} ${p.category || ''} ${p.hsnCode} ${readable(p.barcode)}`.toLowerCase().includes(query.toLowerCase().trim())
   );
+
+  const suggestion = suggestClassification(form.description, sourceCategory);
 
   return (
     <dialog ref={dialogRef} className={s.dialog} onCancel={(event) => { event.preventDefault(); onClose(); }}>
@@ -170,12 +191,16 @@ export default function InvoiceProductPicker({ onAdd, onClose }) {
             onChange={(e) => update('barcode', e.target.value.replace(/\D/g, '').slice(0, 14))} />
         </label>
         {!editingId && <div className={s.lookup}>
-          <button type="button" className={s.secondary} disabled={busy || !normalizeBarcode(form.barcode)} onClick={lookupFood}>Look up food product</button>
-          <small>Shares this barcode with <a href="https://world.openfoodfacts.org/" target="_blank" rel="noreferrer">Open Food Facts</a>. Coverage varies.</small>
+          <button type="button" className={s.secondary} disabled={busy || !normalizeBarcode(form.barcode)} onClick={lookupProduct}>{busy ? 'Please wait…' : 'Look up product'}</button>
+          <small>Shares this barcode with Open Food, Beauty and Products Facts and UPCitemdb. Coverage varies.</small>
         </div>}
         <label className={s.field}>Description of goods
-          <textarea value={form.description} maxLength={500} onChange={(e) => update('description', e.target.value)} />
+          <textarea value={form.description} maxLength={500} onChange={(e) => applyDescription(e.target.value, sourceCategory)} />
         </label>
+        {suggestion && <div className={s.lookup}>
+          <small>Category: <strong>{suggestion.category}</strong> · Suggested HSN {suggestion.hsnCode} ({suggestion.label})</small>
+          {form.hsnCode !== suggestion.hsnCode && <button type="button" className={s.secondary} onClick={() => update('hsnCode', suggestion.hsnCode)}>Use {suggestion.hsnCode}</button>}
+        </div>}
         <HsnCodeLookup itemIndex="catalogue" onSelect={(match) => update('hsnCode', match.code)} />
         <label className={s.field}>HSN code
           <input value={form.hsnCode} inputMode="numeric" maxLength={8} onChange={(e) => update('hsnCode', e.target.value.replace(/\D/g, ''))} />

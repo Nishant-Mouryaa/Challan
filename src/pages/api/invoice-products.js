@@ -4,6 +4,31 @@ import { displayBarcode, normalizeBarcode } from '../../utils/retailBarcode.mjs'
 
 const toProduct = (row) => ({ ...row.payload, id: row.id });
 
+async function getJson(url) {
+  const response = await fetch(url, { headers: { 'User-Agent': 'easyOp/1.0' }, signal: AbortSignal.timeout(8000) });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`Lookup unavailable (${response.status})`);
+  return response.json();
+}
+
+// Open Food / Beauty / Products Facts share the same API.
+async function openFacts(host, code, fallbackCategory) {
+  const data = await getJson(`https://${host}/api/v2/product/${code}.json?fields=product_name,product_name_en,brands,quantity,categories`);
+  const product = data?.product;
+  const name = product?.product_name_en || product?.product_name;
+  return name ? {
+    description: [product.brands, name, product.quantity].filter(Boolean).join(' '),
+    sourceCategory: [product.categories, fallbackCategory].filter(Boolean).join(', '),
+  } : null;
+}
+
+// General retail goods. The free trial endpoint is limited to 100 requests a day.
+async function upcItemDb(code) {
+  const data = await getJson(`https://api.upcitemdb.com/prod/trial/lookup?upc=${code}`);
+  const item = data?.items?.[0];
+  return item?.title ? { description: item.title.slice(0, 500), sourceCategory: item.category || '' } : null;
+}
+
 export default async function handler(req, res) {
   if (!['GET', 'POST', 'PUT', 'DELETE'].includes(req.method)) {
     res.setHeader('Allow', 'GET, POST, PUT, DELETE');
@@ -15,23 +40,19 @@ export default async function handler(req, res) {
   if (req.method === 'GET' && req.query.lookup !== undefined) {
     const barcode = normalizeBarcode(req.query.lookup);
     if (!barcode) return res.status(400).json({ error: 'Enter a valid GTIN barcode.' });
-    try {
-      const response = await fetch(
-        `https://world.openfoodfacts.org/api/v2/product/${displayBarcode(barcode)}.json?fields=product_name,product_name_en,brands,quantity`,
-        { headers: { 'User-Agent': 'easyOp/1.0' }, signal: AbortSignal.timeout(8000) }
-      );
-      if (response.status === 404) return res.status(200).json({ found: false });
-      if (!response.ok) throw new Error('Lookup unavailable');
-      const data = await response.json();
-      const product = data.product;
-      const name = product?.product_name_en || product?.product_name;
-      return res.status(200).json(name ? {
-        found: true,
-        description: [product.brands, name, product.quantity].filter(Boolean).join(' '),
-      } : { found: false });
-    } catch {
-      return res.status(502).json({ error: 'Food lookup is unavailable. Enter the product manually.' });
+    const code = displayBarcode(barcode);
+    const results = await Promise.allSettled([
+      openFacts('world.openfoodfacts.org', code, 'Food'),
+      openFacts('world.openbeautyfacts.org', code, 'Beauty cosmetic'),
+      openFacts('world.openproductsfacts.org', code, ''),
+      upcItemDb(code),
+    ]);
+    const match = results.find((r) => r.status === 'fulfilled' && r.value);
+    if (match) return res.status(200).json({ found: true, ...match.value });
+    if (results.some((r) => r.status === 'rejected')) {
+      return res.status(502).json({ error: 'Not found. Some databases were unavailable or over their limit, so try again later or enter it manually.' });
     }
+    return res.status(200).json({ found: false });
   }
 
   try {
@@ -65,7 +86,8 @@ export default async function handler(req, res) {
     if (!barcode || !description || description.length > 500 || !/^(\d{4}|\d{6}|\d{8})$/.test(hsnCode)) {
       return res.status(400).json({ error: 'Enter a valid barcode, description and 4, 6 or 8 digit HSN.' });
     }
-    const payload = { barcode, description, hsnCode };
+    const category = String(req.body?.category || '').trim().slice(0, 50);
+    const payload = { barcode, description, hsnCode, category };
     const query = req.method === 'POST'
       ? db.from('business_records').insert({ workspace_id: access.workspace.id, kind: 'invoice_product', payload })
       : scope(db.from('business_records').update({ payload })).eq('id', id);

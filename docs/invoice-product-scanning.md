@@ -7,9 +7,11 @@ Camera access requires HTTPS or localhost.
 
 The workspace catalogue remembers the barcode, description and confirmed HSN.
 For an unfamiliar barcode, enter the description and HSN or use the HSN search.
-The optional food lookup sends the barcode to Open Food Facts and may return a
-description. It does not supply a verified HSN. Confirm the classification before
-adding the item. Quantity, rate and box number remain editable on the invoice.
+The optional product lookup sends the barcode to Open Food Facts, Open Beauty
+Facts, Open Products Facts and UPCitemdb (free trial: 100 requests a day). From
+the name, a category and HSN code are suggested using the keyword rules in
+`src/utils/productCategory.mjs`. Suggestions can be wrong, so confirm the
+classification before adding the item.
 Use **Browse catalogue** to reuse, edit or remove saved products.
 
 Apply `supabase/migrations/202612220001_invoice_product_catalog.sql` to the
