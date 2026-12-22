@@ -6,10 +6,7 @@ import { formatDate } from '../utils/formatters';
 import { amountToWords } from '../utils/amountInWords';
 import { CURRENCIES, currencyName, formatMoney } from '../data/currencies';
 import { boxNoteLines } from '../utils/shipmentBoxes';
-import {
-  downloadTextPdf,
-  UnsupportedPdfTextError,
-} from '../utils/textPdf';
+import { downloadInternationalInvoicePdf } from '../utils/internationalInvoicePdf';
 // all values in mm
 const LETTERHEAD_MARGINS = { top: 55, bottom: 30, left: 15, right: 15 }; // pre-printed paper
 const PLAIN_MARGINS      = { top: 14, bottom: 14, left: 15, right: 15 }; // blank paper / PDF
@@ -414,22 +411,15 @@ const InternationalInvoicePreview = ({ invoiceData, onClose }) => {
 
   const handleDownloadPDF = async () => {
     try {
-      const sheets = Array.from(
-        printRef.current.querySelectorAll('[data-sheet]')
-      );
       const safeInvoiceNumber = String(invoiceData.invoiceNo || 'draft')
         .replace(/[\\/:*?"<>|]/g, '-');
-      await downloadTextPdf(
-        sheets.map((element) => ({ element })),
+      await downloadInternationalInvoicePdf(
+        printRef.current,
         `Invoice-${safeInvoiceNumber}.pdf`
       );
     } catch (error) {
       console.error('Error generating PDF:', error);
-      alert(
-        error instanceof UnsupportedPdfTextError
-          ? error.message
-          : 'Error generating PDF. Please try again.'
-      );
+      alert(error.message || 'Error generating PDF. Please try again.');
     }
   };
 
@@ -509,7 +499,7 @@ const InternationalInvoicePreview = ({ invoiceData, onClose }) => {
           <button
             onClick={handleDownloadPDF}
             className={m.downloadBtn}
-            title="Searchable text PDF. Use Print Invoice to preserve the visual layout."
+            title="Downloads the rendered invoice sheets as PDF."
           >
             📥 Download PDF
           </button>
