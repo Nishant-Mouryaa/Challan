@@ -85,9 +85,12 @@ const ShipmentBoxes = ({
             <tbody>
               {boxes.map((box, index) => (
                 <tr key={`${box.no}-${index}`}>
-                  <th scope="row">{box.no}</th>
+                  <th scope="row"><span className={s.boxMobileLabel}>Box </span>{box.no}</th>
                   {['l', 'w', 'h', 'gross', 'net'].map((key) => (
-                    <td key={key}>
+                    <td key={key} data-field={key}>
+                      <span className={s.boxMobileLabel}>
+                        {{ l: 'Length (cm)', w: 'Width (cm)', h: 'Height (cm)', gross: 'Gross (kg)', net: 'Net (kg)' }[key]}
+                      </span>
                       <input
                         inputMode="decimal"
                         value={box[key] ?? ''}
@@ -97,8 +100,8 @@ const ShipmentBoxes = ({
                       />
                     </td>
                   ))}
-                  <td className={s.boxCalc}>{kg(boxVolWeight(box, divisor))}</td>
-                  <td className={s.boxCalc}>{kg(boxChargeable(box, divisor))}</td>
+                  <td className={s.boxCalc}><span className={s.boxMobileLabel}>Vol. (kg)</span>{kg(boxVolWeight(box, divisor))}</td>
+                  <td className={s.boxCalc}><span className={s.boxMobileLabel}>Chargeable (kg)</span>{kg(boxChargeable(box, divisor))}</td>
                   <td className={s.boxActions}>
                     <button
                       type="button"
@@ -138,6 +141,15 @@ const ShipmentBoxes = ({
               </tfoot>
             )}
           </table>
+        </div>
+      )}
+
+      {boxes.length > 0 && totals && (
+        <div className={s.boxMobileTotals}>
+          <strong>{boxes.length} {boxes.length === 1 ? 'box' : 'boxes'}</strong>
+          <span>Gross {totals.grossWeight || '—'} kg</span>
+          <span>Net {totals.netWeight || '—'} kg</span>
+          <span>Chargeable {kg(totals.chargeableWeight)} kg</span>
         </div>
       )}
 

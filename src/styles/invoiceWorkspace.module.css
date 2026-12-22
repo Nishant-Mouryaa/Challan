@@ -1801,6 +1801,117 @@
   opacity: 0.5;
 }
 
+.boxMobileLabel,
+.boxMobileTotals {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .boxTableWrap {
+    overflow: visible;
+  }
+
+  .boxTable,
+  .boxTable tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .boxTable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  .boxTable tbody tr {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 12px 8px;
+    margin-bottom: 12px;
+    padding: 12px;
+    border: 1px solid var(--color-border-default, #d5d9df);
+    border-radius: 10px;
+  }
+
+  .boxTable tbody th,
+  .boxTable tbody td {
+    display: block;
+    grid-column: span 3;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .boxTable tbody th,
+  .boxTable tbody .boxActions {
+    grid-column: 1 / -1;
+  }
+
+  .boxTable tbody th {
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--color-border-light, #e7eaee);
+  }
+
+  .boxTable td[data-field='l'],
+  .boxTable td[data-field='w'],
+  .boxTable td[data-field='h'] {
+    grid-column: span 2;
+  }
+
+  .boxMobileLabel {
+    display: block;
+    margin-bottom: 5px;
+    color: var(--color-text-secondary, #5a6270);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .boxTable th .boxMobileLabel {
+    display: inline;
+    margin: 0;
+    color: inherit;
+    font-size: inherit;
+  }
+
+  .boxTable input,
+  .boxDivisor select {
+    min-height: 44px;
+    min-width: 0;
+    font-size: 16px;
+  }
+
+  .boxTable input {
+    padding: 8px 4px;
+  }
+
+  .boxIconButton {
+    min-height: 44px;
+    margin: 0;
+    padding: 8px 12px;
+  }
+
+  .boxTable tbody .boxActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .boxTable tfoot {
+    display: none;
+  }
+
+  .boxMobileTotals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    padding: 12px;
+    background: var(--color-gray-50, #f8f9fa);
+    border-radius: 8px;
+  }
+}
+
 /* Invoice wizard */
 .wizardNav {
   display: grid;

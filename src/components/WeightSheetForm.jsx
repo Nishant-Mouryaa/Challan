@@ -412,15 +412,17 @@ const WeightSheetForm = ({ initialData = null }) => {
                           : '';
                     return (
                       <tr key={index}>
-                        <td className={styles.srCell}>{index + 1}</td>
-                        <td>{renderCellInput(index, 'actual', 'actual weight')}</td>
-                        <td>{renderCellInput(index, 'l', 'length')}</td>
-                        <td>{renderCellInput(index, 'w', 'width')}</td>
-                        <td>{renderCellInput(index, 'h', 'height')}</td>
+                        <td className={styles.srCell}><span className={styles.mobileBoxLabel}>Box </span>{index + 1}</td>
+                        <td data-field="actual"><span className={styles.mobileLabel}>Actual weight (kg)</span>{renderCellInput(index, 'actual', 'actual weight')}</td>
+                        <td data-field="dimension"><span className={styles.mobileLabel}>Length (cm)</span>{renderCellInput(index, 'l', 'length')}</td>
+                        <td data-field="dimension"><span className={styles.mobileLabel}>Width (cm)</span>{renderCellInput(index, 'w', 'width')}</td>
+                        <td data-field="dimension"><span className={styles.mobileLabel}>Height (cm)</span>{renderCellInput(index, 'h', 'height')}</td>
                         <td className={styles.calcCell}>
+                          <span className={styles.mobileLabel}>Vol. weight (kg)</span>
                           {result.vol !== null ? result.vol.toFixed(2) : '—'}
                         </td>
                         <td>
+                          <span className={styles.mobileLabel}>Chargeable (kg)</span>
                           {renderCellInput(index, 'chargeable', 'chargeable weight', {
                             value: chargeableValue,
                             className: `${styles.cellInput} ${result.overridden ? styles.cellOverridden : ''}`,

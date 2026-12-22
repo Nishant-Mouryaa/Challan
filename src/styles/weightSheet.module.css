@@ -293,6 +293,11 @@
   white-space: nowrap;
 }
 
+.mobileLabel,
+.mobileBoxLabel {
+  display: none;
+}
+
 /* ---------- The sheet (preview and print) ---------- */
 
 .previewScroll {
@@ -435,6 +440,115 @@
 
 @media (max-width: 640px) {
   .card {
-    padding: 16px;
+    padding: 14px;
+  }
+
+  .topGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .headerActions {
+    gap: 8px;
+  }
+
+  .field input,
+  .minField input,
+  .cellInput {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .cardHeadRow {
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .cardHeadRow .cardTitle,
+  .minField {
+    width: 100%;
+  }
+
+  .gridWrap {
+    overflow: visible;
+  }
+
+  .gridTable,
+  .gridTable tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .gridTable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  .gridTable tbody tr {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 12px 8px;
+    margin-bottom: 12px;
+    padding: 12px;
+    border: 1px solid var(--color-border-default, #d5d9df);
+    border-radius: 10px;
+  }
+
+  .gridTable td {
+    display: block;
+    grid-column: span 3;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .gridTable td.srCell,
+  .gridTable td[data-field='actual'],
+  .gridTable td:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .gridTable td[data-field='dimension'] {
+    grid-column: span 2;
+  }
+
+  .gridTable td.srCell {
+    width: auto;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--color-border-light, #e7eaee);
+    color: var(--color-text-primary, #1b1f27);
+    font-weight: 700;
+  }
+
+  .mobileLabel,
+  .mobileBoxLabel {
+    display: inline;
+  }
+
+  .mobileLabel {
+    display: block;
+    margin-bottom: 5px;
+    color: var(--color-text-secondary, #5a6270);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .cellInput {
+    min-width: 0;
+    padding: 8px 4px;
+  }
+
+  .rowButton {
+    min-height: 44px;
+    padding: 0 12px;
+    border-color: var(--color-border-default, #d5d9df);
+  }
+
+  .cardFootRow {
+    justify-content: flex-start;
   }
 }
