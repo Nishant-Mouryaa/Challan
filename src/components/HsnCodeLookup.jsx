@@ -47,12 +47,13 @@ const HsnCodeLookup = ({
   itemIndex,
   onSelect,
   disabled = false,
+  initialQuery = '',
 }) => {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
   const [codes, setCodes] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(initialQuery));
   const [activeIndex, setActiveIndex] = useState(-1);
   const [retryCount, setRetryCount] = useState(0);
 

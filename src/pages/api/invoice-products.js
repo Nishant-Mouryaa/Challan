@@ -41,14 +41,26 @@ export default async function handler(req, res) {
     const barcode = normalizeBarcode(req.query.lookup);
     if (!barcode) return res.status(400).json({ error: 'Enter a valid GTIN barcode.' });
     const code = displayBarcode(barcode);
+    const sources = ['Open Food Facts', 'Open Beauty Facts', 'Open Products Facts', 'UPCitemdb'];
     const results = await Promise.allSettled([
       openFacts('world.openfoodfacts.org', code, 'Food'),
       openFacts('world.openbeautyfacts.org', code, 'Beauty cosmetic'),
       openFacts('world.openproductsfacts.org', code, ''),
       upcItemDb(code),
     ]);
-    const match = results.find((r) => r.status === 'fulfilled' && r.value);
-    if (match) return res.status(200).json({ found: true, ...match.value });
+    const matches = [];
+    results.forEach((result, index) => {
+      if (result.status !== 'fulfilled' || !result.value) return;
+      const key = result.value.description.toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (!matches.some((match) => match.key === key)) {
+        matches.push({ ...result.value, source: sources[index], key });
+      }
+    });
+    if (matches.length) return res.status(200).json({
+      found: true,
+      matches: matches.map(({ key, ...match }) => match),
+      partial: results.some((result) => result.status === 'rejected'),
+    });
     if (results.some((r) => r.status === 'rejected')) {
       return res.status(502).json({ error: 'Not found. Some databases were unavailable or over their limit, so try again later or enter it manually.' });
     }
@@ -80,11 +92,12 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true });
     }
 
-    const barcode = normalizeBarcode(req.body?.barcode);
+    const rawBarcode = String(req.body?.barcode || '').trim();
+    const barcode = rawBarcode ? normalizeBarcode(rawBarcode) : null;
     const description = String(req.body?.description || '').trim();
     const hsnCode = String(req.body?.hsnCode || '').trim();
-    if (!barcode || !description || description.length > 500 || !/^(\d{4}|\d{6}|\d{8})$/.test(hsnCode)) {
-      return res.status(400).json({ error: 'Enter a valid barcode, description and 4, 6 or 8 digit HSN.' });
+    if ((rawBarcode && !barcode) || !description || description.length > 500 || !/^(\d{4}|\d{6}|\d{8})$/.test(hsnCode)) {
+      return res.status(400).json({ error: 'Enter a description, a 4, 6 or 8 digit HSN, and a valid barcode if provided.' });
     }
     const category = String(req.body?.category || '').trim().slice(0, 50);
     const payload = { barcode, description, hsnCode, category };

@@ -156,6 +156,52 @@
   display: block;
 }
 
+.suggestions, .labelReader {
+  margin: 14px 0;
+  padding: 12px;
+  border: 1px solid #d5d9df;
+  border-radius: 10px;
+}
+
+.suggestions {
+  display: grid;
+  gap: 8px;
+  background: #f8f9fa;
+}
+
+.suggestions p, .labelReader p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.tariffOption {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  color: #1b1f27;
+  background: #fff;
+  border: 1px solid #d5d9df;
+  border-radius: 8px;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.tariffOption span {
+  overflow-wrap: anywhere;
+}
+
+.labelReader summary {
+  min-height: 36px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+
 @media screen and (max-width: 600px) {
   .dialog {
     width: calc(100vw - 16px);
