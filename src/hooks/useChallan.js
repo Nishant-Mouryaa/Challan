@@ -13,7 +13,7 @@ export const useChallan = (initialData = null) => {
     initialData || {
       challanNo: generateChallanNumber(),
       date: new Date().toISOString().split('T')[0],
-      senderId: 1,
+      senderId: null,
       senderDetails: {
         company: '',
         careOf: '',
@@ -157,7 +157,7 @@ export const useChallan = (initialData = null) => {
   const blankChallan = () => ({
     challanNo: generateChallanNumber(),
     date: new Date().toISOString().split('T')[0],
-    senderId: 1,
+    senderId: null,
     senderDetails: {
       company: '', careOf: '', address: '', area: '', city: '', pin: '',
       state: '', contactNo: '', email: '',

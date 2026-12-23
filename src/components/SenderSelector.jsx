@@ -11,6 +11,7 @@ const SenderSelector = ({
   onSenderDetailsChange,
   showDetails = true,
   documentLayout = false,
+  matchByDetails = true,
 }) => {
   const [senders, setSenders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -30,14 +31,17 @@ const SenderSelector = ({
   const rowClass = documentLayout ? documentStyles.gridTwo : styles.formRow;
 
   useEffect(() => {
-    fetchSenders();
+    let cancelled = false;
+    fetchSenders(() => cancelled);
+    return () => { cancelled = true; };
   }, []);
 
-  const fetchSenders = async () => {
+  const fetchSenders = async (isCancelled) => {
     try {
       const response = await authenticatedFetch('/api/senders');
       if (!response.ok) throw new Error('Failed to fetch senders');
       const data = await response.json();
+      if (isCancelled()) return;
       setSenders(data);
 
       const hasSavedSenderDetails = Object.values(senderDetails || {}).some(
@@ -45,12 +49,12 @@ const SenderSelector = ({
       );
       const match =
         data.find((sender) => String(sender.id) === String(senderId)) ||
-        data.find(
+        (matchByDetails && data.find(
           (sender) =>
             sender.company &&
             sender.company.trim().toLowerCase() ===
               senderDetails.company?.trim().toLowerCase()
-        );
+        ));
 
       if (match) {
         setSelectedSenderId(String(match.id));
@@ -62,10 +66,11 @@ const SenderSelector = ({
         onSenderSelect(data[0]);
       }
     } catch (error) {
+      if (isCancelled()) return;
       console.error('Error fetching senders:', error);
       setLoadError(error.message || 'Unable to load senders');
     } finally {
-      setLoading(false);
+      if (!isCancelled()) setLoading(false);
     }
   };
 
