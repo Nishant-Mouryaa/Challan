@@ -38,6 +38,14 @@
   gap: 18px;
 }
 
+.wizardSteps [hidden] {
+  display: none !important;
+}
+
+.wizardSteps {
+  min-width: 0;
+}
+
 .card {
   min-width: 0;
   padding: 20px;

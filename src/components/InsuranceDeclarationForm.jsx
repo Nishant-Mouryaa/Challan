@@ -2,12 +2,22 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import workspace from '../styles/challanWorkspace.module.css';
+import wizardStyles from '../styles/invoiceWorkspace.module.css';
 import styles from '../styles/insuranceDeclaration.module.css';
 import InsuranceDeclarationPreview from './InsuranceDeclarationPreview';
 import MobilePreview from './Layout/MobilePreview';
 import { authenticatedFetch } from '../lib/supabaseClient';
+import { DocumentWizardSteps } from './DocumentFormUI';
 
 const PRINT_CLASS = 'printing-insurance-declaration';
+const WIZARD_STEPS = [
+  { key: 'declaration', label: 'Declaration & customer' },
+  { key: 'shipment', label: 'Shipment' },
+  { key: 'insurance', label: 'Insurance' },
+  { key: 'goods', label: 'Goods' },
+  { key: 'remarks', label: 'Remarks' },
+  { key: 'signatures', label: 'Signatures' },
+];
 
 const emptyGood = () => ({
   description: '',
@@ -183,6 +193,13 @@ const InsuranceDeclarationForm = ({ initialData = null }) => {
   const [notice, setNotice] = useState({ type: '', text: '' });
   const [portalReady, setPortalReady] = useState(false);
   const [printBlank, setPrintBlank] = useState(false);
+  const [step, setStep] = useState(0);
+  const formColumnRef = useRef(null);
+
+  const goToStep = (nextStep) => {
+    setStep(nextStep);
+    formColumnRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   useEffect(() => {
     setPortalReady(true);
@@ -327,7 +344,16 @@ const InsuranceDeclarationForm = ({ initialData = null }) => {
       )}
 
       <div className={styles.layout}>
-        <div className={styles.formColumn}>
+        <div className={styles.formColumn} ref={formColumnRef}>
+          <DocumentWizardSteps
+            steps={WIZARD_STEPS}
+            activeStep={step}
+            onStepChange={goToStep}
+            label="Insurance declaration steps"
+          />
+
+          <div className={styles.wizardSteps}>
+          <div hidden={step !== 0}>
           <section className={styles.card}>
             <h2>Declaration &amp; customer</h2>
             <div className={styles.grid}>
@@ -337,7 +363,9 @@ const InsuranceDeclarationForm = ({ initialData = null }) => {
               <label><span>Mobile / phone</span><input value={data.customerPhone} onChange={(e) => setField('customerPhone', e.target.value)} /></label>
             </div>
           </section>
+          </div>
 
+          <div hidden={step !== 1}>
           <section className={styles.card}>
             <h2>Shipment details</h2>
             <div className={styles.grid}>
@@ -351,7 +379,9 @@ const InsuranceDeclarationForm = ({ initialData = null }) => {
               <label><span>Invoice / purchase reference</span><input value={data.invoiceReference} onChange={(e) => setField('invoiceReference', e.target.value)} placeholder="Invoice, bill or purchase proof ref." /></label>
             </div>
           </section>
+          </div>
 
+          <div hidden={step !== 2}>
           <section className={`${styles.card} ${styles.insuranceCard}`} aria-labelledby="insurance-option-heading">
             <div className={styles.insuranceHeading}>
               <div>
@@ -406,7 +436,9 @@ const InsuranceDeclarationForm = ({ initialData = null }) => {
               )}
             </div>
           </section>
+          </div>
 
+          <div hidden={step !== 3}>
           <section className={styles.card}>
             <div className={styles.cardHeader}>
               <h2>Goods details</h2>
@@ -425,12 +457,16 @@ const InsuranceDeclarationForm = ({ initialData = null }) => {
             </div>
             <div className={styles.totalValue}>Total declared value: <strong>₹ {totalDeclared.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</strong></div>
           </section>
+          </div>
 
+          <div hidden={step !== 4}>
           <section className={styles.card}>
             <h2>Additional remarks</h2>
             <label className={styles.fullField}><span>Important booking notes</span><textarea rows={3} value={data.remarks} onChange={(e) => setField('remarks', e.target.value)} placeholder="Existing damage, proof provided, packing details or other important information…" /></label>
           </section>
+          </div>
 
+          <div hidden={step !== 5}>
           <section className={styles.card}>
             <h2>Declaration and signatures</h2>
             <label className={styles.acceptBox}>
@@ -446,6 +482,29 @@ const InsuranceDeclarationForm = ({ initialData = null }) => {
             </div>
             <label className={styles.dateField}><span>Signature date</span><input type="date" value={data.signatureDate} onChange={(e) => setField('signatureDate', e.target.value)} /></label>
           </section>
+          </div>
+          </div>
+
+          <div className={wizardStyles.wizardActions}>
+            <button
+              type="button"
+              className={`${wizardStyles.button} ${wizardStyles.secondaryButton}`}
+              disabled={step === 0}
+              onClick={() => goToStep(step - 1)}
+            >
+              Previous
+            </button>
+            <span>Step {step + 1} of {WIZARD_STEPS.length}</span>
+            {step < WIZARD_STEPS.length - 1 && (
+              <button
+                type="button"
+                className={`${wizardStyles.button} ${wizardStyles.primaryButton}`}
+                onClick={() => goToStep(step + 1)}
+              >
+                Next: {WIZARD_STEPS[step + 1].label}
+              </button>
+            )}
+          </div>
         </div>
 
         <aside className={styles.previewColumn}>
