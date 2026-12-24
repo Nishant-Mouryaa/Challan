@@ -6,6 +6,7 @@ import { authenticatedFetch } from '../lib/supabaseClient';
 import { parsePostNumber } from '../utils/indiaPost.mjs';
 import { suggestClient } from '../utils/postReceipt.mjs';
 import { readPostReceipt } from '../utils/readPostReceipt';
+import { readPostPdf } from '../utils/readPostPdf';
 import s from '../styles/misBilling.module.css';
 
 const DRAFT = 'indiaPostDraft';
@@ -68,6 +69,40 @@ export default function PostScanPage() {
     return true;
   }, [clientId]);
 
+  const merge = (found) => {
+    const suggested = clientId || suggestClient(found, clients, aliases);
+    setRows((list) => {
+      const old = list.find((r) => r.number === found.number);
+      const row = old ? { ...old } : { number: found.number, clientId: suggested, bookingDate: today() };
+      // Keep anything already typed; fill only what is empty.
+      FIELDS.forEach(([key]) => {
+        const replaceable = !row[key] || (!old && key === 'bookingDate');
+        row[key] = (replaceable && found[key]) || row[key] || '';
+      });
+      row.tariff = found.tariff;
+      row.pinMismatch = found.pinMismatch;
+      return old ? list.map((r) => (r === old ? row : r)) : [row, ...list];
+    });
+  };
+
+  const readPdfs = async (event) => {
+    const files = [...event.target.files];
+    event.target.value = '';
+    const failed = [];
+    let count = 0;
+    for (const file of files) {
+      setReading(`Reading ${file.name}…`);
+      try {
+        const found = (await readPostPdf(file)).filter((r) => r.number);
+        if (!found.length) failed.push(file.name);
+        found.forEach(merge);
+        count += found.length;
+      } catch (e) { failed.push(`${file.name} (${e.message})`); }
+    }
+    setReading('');
+    setMessage(`Read ${count} receipts from PDF.${failed.length ? ` Could not read: ${failed.join(', ')}` : ' Check them before saving.'}`);
+  };
+
   const readPhotos = async (event) => {
     const files = [...event.target.files];
     event.target.value = '';
@@ -77,19 +112,7 @@ export default function PostScanPage() {
       try {
         const found = await readPostReceipt(file);
         if (!found) { failed.push(file.name); continue; }
-        const suggested = clientId || suggestClient(found, clients, aliases);
-        setRows((list) => {
-          const old = list.find((r) => r.number === found.number);
-          const row = old ? { ...old } : { number: found.number, clientId: suggested, bookingDate: today() };
-          // Keep anything already typed; fill only what is empty.
-          FIELDS.forEach(([key]) => {
-            const replaceable = !row[key] || (!old && key === 'bookingDate');
-            row[key] = (replaceable && found[key]) || row[key] || '';
-          });
-          row.tariff = found.tariff;
-          row.pinMismatch = found.pinMismatch;
-          return old ? list.map((r) => (r === old ? row : r)) : [row, ...list];
-        });
+        merge(found);
       } catch (e) { failed.push(`${file.name} (${e.message})`); }
     }
     setReading('');
@@ -127,6 +150,7 @@ export default function PostScanPage() {
           <div style={grid}>{clientSelect(clientId, setClientId, 'Client for new scans')}</div>
           <p className={s.hint}>Leave the client empty to pick it from the sender on each photo.</p>
           <p><label>Add receipt photos (fills all details) <input type="file" accept="image/*" multiple disabled={Boolean(reading)} onChange={readPhotos} /></label></p>
+          <p><label>Add booking PDFs <input type="file" accept="application/pdf" multiple disabled={Boolean(reading)} onChange={readPdfs} /></label></p>
           <p role="status">{reading}</p>
           <p><button type="button" className={s.primary} disabled={!clientId} onClick={() => setCamera(!camera)}>{camera ? 'Stop camera' : 'Start camera'}</button></p>
           {camera && <PostBarcodeCamera onScan={add} />}
@@ -139,7 +163,7 @@ export default function PostScanPage() {
         {rows.map((row) => (
           <section key={row.number} className={s.card}>
             <strong>{row.number}</strong>
-            {row.tariff && <span className={s.hint}> India Post base tariff ₹{row.tariff}</span>}
+            {row.tariff && <span className={s.hint}> India Post charge ₹{row.tariff}</span>}
             {row.pinMismatch && <p role="alert">The two PIN codes read differently. Check the PIN.</p>}
             <div style={grid}>
               <label>Client{clientSelect(row.clientId, (v) => change(row.number, 'clientId', v), 'Client')}</label>
