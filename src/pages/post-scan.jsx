@@ -1,0 +1,116 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import Head from 'next/head';
+import MainLayout from '../components/Layout/MainLayout';
+import PostBarcodeCamera from '../components/PostBarcodeCamera';
+import { authenticatedFetch } from '../lib/supabaseClient';
+import { parsePostNumber } from '../utils/indiaPost.mjs';
+import s from '../styles/misBilling.module.css';
+
+const DRAFT = 'indiaPostDraft';
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+const FIELDS = [
+  ['bookingDate', 'Booking date', 'date'], ['recipientName', 'Receiver', 'text'],
+  ['pincode', 'PIN', 'text'], ['city', 'City', 'text'], ['state', 'State', 'text'],
+  ['weightG', 'Weight (g)', 'number'],
+];
+const box = { width: '100%', padding: 8, border: '1px solid #ccd1d7', borderRadius: 6 };
+const grid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 };
+
+async function request(url, options) {
+  const response = await authenticatedFetch(url, options);
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || 'The request could not be completed.');
+  return result;
+}
+
+export default function PostScanPage() {
+  const [clients, setClients] = useState([]);
+  const [clientId, setClientId] = useState('');
+  const [rows, setRows] = useState([]);
+  const [camera, setCamera] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+
+  useEffect(() => {
+    try { setRows(JSON.parse(localStorage.getItem(DRAFT)) || []); } catch { /* no draft */ }
+    setLoaded(true);
+    request('/api/mis/clients?pageSize=200')
+      .then((r) => setClients(r.clients))
+      .catch((e) => setMessage(e.message));
+  }, []);
+  useEffect(() => {
+    if (!loaded) return;
+    try { localStorage.setItem(DRAFT, JSON.stringify(rows)); } catch { /* storage full or blocked */ }
+  }, [rows, loaded]);
+
+  const add = useCallback((value) => {
+    const number = parsePostNumber(value);
+    if (!number) { setMessage(`${value} is not a valid India Post number.`); return false; }
+    if (!clientId) { setMessage('Choose a client first.'); return false; }
+    if (rowsRef.current.some((r) => r.number === number)) return true;
+    const row = { number, clientId, bookingDate: today(), recipientName: '', pincode: '', city: '', state: '', weightG: '' };
+    rowsRef.current = [row, ...rowsRef.current];
+    setRows(rowsRef.current);
+    setMessage(`Added ${number}.`);
+    navigator.vibrate?.(80);
+    return true;
+  }, [clientId]);
+
+  const change = (number, key, value) =>
+    setRows((list) => list.map((r) => (r.number === number ? { ...r, [key]: value } : r)));
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      const result = await request('/api/mis/shipments/post', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rows }),
+      });
+      setRows([]);
+      setMessage(`Saved ${result.saved.length}.${result.skipped.length ? ` Already recorded, not added: ${result.skipped.join(', ')}` : ''}`);
+    } catch (e) { setMessage(e.message); }
+    setBusy(false);
+  };
+
+  const clientSelect = (value, onChange, label) => (
+    <select aria-label={label} style={box} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">Choose client</option>
+      {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+    </select>
+  );
+
+  return (
+    <MainLayout>
+      <Head><title>Scan India Post</title></Head>
+      <div className={s.page}>
+        <header className={s.header}><h1>Scan India Post receipts</h1></header>
+        <section className={s.card}>
+          <div style={grid}>{clientSelect(clientId, setClientId, 'Client for new scans')}</div>
+          <p><button type="button" className={s.primary} disabled={!clientId} onClick={() => setCamera(!camera)}>{camera ? 'Stop camera' : 'Start camera'}</button></p>
+          {camera && <PostBarcodeCamera onScan={add} />}
+          <form onSubmit={(e) => { e.preventDefault(); if (add(typed)) setTyped(''); }} style={grid}>
+            <input style={box} aria-label="Tracking number" placeholder="Or type the tracking number" value={typed} onChange={(e) => setTyped(e.target.value)} />
+            <button type="submit" className={s.secondary}>Add number</button>
+          </form>
+          <p role="status" className={s.hint}>{message}</p>
+        </section>
+        {rows.map((row) => (
+          <section key={row.number} className={s.card}>
+            <strong>{row.number}</strong>
+            <div style={grid}>
+              <label>Client{clientSelect(row.clientId, (v) => change(row.number, 'clientId', v), 'Client')}</label>
+              {FIELDS.map(([key, label, type]) => (
+                <label key={key}>{label}<input style={box} type={type} value={row[key]} onChange={(e) => change(row.number, key, e.target.value)} /></label>
+              ))}
+            </div>
+            <p><button type="button" className={s.secondary} onClick={() => setRows((l) => l.filter((r) => r.number !== row.number))}>Remove</button></p>
+          </section>
+        ))}
+        {rows.length > 0 && <button type="button" className={s.primary} disabled={busy} onClick={save}>{busy ? 'Saving…' : `Save ${rows.length} to MIS`}</button>}
+      </div>
+    </MainLayout>
+  );
+}

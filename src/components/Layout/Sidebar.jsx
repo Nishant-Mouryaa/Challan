@@ -112,6 +112,11 @@ const navGroups = [
       href: '/dtdc-mis',
     },
     {
+      label: 'Scan India Post',
+      icon: 'files',
+      href: '/post-scan',
+    },
+    {
       label: 'MIS billing',
       icon: 'receipt',
       href: '/mis-billing',

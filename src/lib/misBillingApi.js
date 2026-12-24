@@ -25,7 +25,7 @@ export const CARD_COLUMNS =
   'updated_at';
 
 const SHIPMENT_COLUMNS =
-  'id, consignment_no, booking_date, recipient_name, destination_city, ' +
+  'id, carrier, consignment_no, booking_date, recipient_name, destination_city, ' +
   'destination_state, destination_pincode, booking_weight_kg, tracking_weight_kg';
 
 const MAX_LINES = 2000;

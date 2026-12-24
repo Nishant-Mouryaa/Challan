@@ -192,7 +192,8 @@ export function priceShipments(shipments, card, settings) {
     // `card` is the normalised card (see normalizeCard in misRatePlans.js).
     const { product, freightPaise } = priceFreight(
       card,
-      { consignmentNo: shipment.consignment_no },
+      // India Post numbers carry no DTDC series letter: use the card default.
+      shipment.carrier === 'INDIA_POST' ? { product: '' } : { consignmentNo: shipment.consignment_no },
       zone,
       weight
     );
@@ -213,7 +214,7 @@ export function priceShipments(shipments, card, settings) {
     lines.push({
       lineKey: `dtdc:${shipment.id}`,
       shipmentId: shipment.id,
-      courierProvider: 'DTDC',
+      courierProvider: shipment.carrier === 'INDIA_POST' ? 'India Post' : 'DTDC',
       sourceType: 'dtdc',
       product,
       fuelApplicable: false,
