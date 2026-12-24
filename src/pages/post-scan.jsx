@@ -4,12 +4,15 @@ import MainLayout from '../components/Layout/MainLayout';
 import PostBarcodeCamera from '../components/PostBarcodeCamera';
 import { authenticatedFetch } from '../lib/supabaseClient';
 import { parsePostNumber } from '../utils/indiaPost.mjs';
+import { suggestClient } from '../utils/postReceipt.mjs';
+import { readPostReceipt } from '../utils/readPostReceipt';
 import s from '../styles/misBilling.module.css';
 
 const DRAFT = 'indiaPostDraft';
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 const FIELDS = [
   ['bookingDate', 'Booking date', 'date'], ['recipientName', 'Receiver', 'text'],
+  ['address', 'Address', 'text'],
   ['pincode', 'PIN', 'text'], ['city', 'City', 'text'], ['state', 'State', 'text'],
   ['weightG', 'Weight (g)', 'number'],
 ];
@@ -32,6 +35,8 @@ export default function PostScanPage() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [aliases, setAliases] = useState([]);
+  const [reading, setReading] = useState('');
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
 
@@ -41,6 +46,9 @@ export default function PostScanPage() {
     request('/api/mis/clients?pageSize=200')
       .then((r) => setClients(r.clients))
       .catch((e) => setMessage(e.message));
+    request('/api/mis/aliases?pageSize=200')
+      .then((r) => setAliases(r.aliases))
+      .catch(() => { /* client names are still used for suggestions */ });
   }, []);
   useEffect(() => {
     if (!loaded) return;
@@ -59,6 +67,34 @@ export default function PostScanPage() {
     navigator.vibrate?.(80);
     return true;
   }, [clientId]);
+
+  const readPhotos = async (event) => {
+    const files = [...event.target.files];
+    event.target.value = '';
+    const failed = [];
+    for (const [i, file] of files.entries()) {
+      setReading(`Reading photo ${i + 1} of ${files.length}…`);
+      try {
+        const found = await readPostReceipt(file);
+        if (!found) { failed.push(file.name); continue; }
+        const suggested = clientId || suggestClient(found, clients, aliases);
+        setRows((list) => {
+          const old = list.find((r) => r.number === found.number);
+          const row = old ? { ...old } : { number: found.number, clientId: suggested, bookingDate: today() };
+          // Keep anything already typed; fill only what is empty.
+          FIELDS.forEach(([key]) => {
+            const replaceable = !row[key] || (!old && key === 'bookingDate');
+            row[key] = (replaceable && found[key]) || row[key] || '';
+          });
+          row.tariff = found.tariff;
+          row.pinMismatch = found.pinMismatch;
+          return old ? list.map((r) => (r === old ? row : r)) : [row, ...list];
+        });
+      } catch (e) { failed.push(`${file.name} (${e.message})`); }
+    }
+    setReading('');
+    setMessage(failed.length ? `Could not read: ${failed.join(', ')}. Retake closer and sharper.` : 'Details filled. Check them before saving.');
+  };
 
   const change = (number, key, value) =>
     setRows((list) => list.map((r) => (r.number === number ? { ...r, [key]: value } : r)));
@@ -89,6 +125,9 @@ export default function PostScanPage() {
         <header className={s.header}><h1>Scan India Post receipts</h1></header>
         <section className={s.card}>
           <div style={grid}>{clientSelect(clientId, setClientId, 'Client for new scans')}</div>
+          <p className={s.hint}>Leave the client empty to pick it from the sender on each photo.</p>
+          <p><label>Add receipt photos (fills all details) <input type="file" accept="image/*" multiple disabled={Boolean(reading)} onChange={readPhotos} /></label></p>
+          <p role="status">{reading}</p>
           <p><button type="button" className={s.primary} disabled={!clientId} onClick={() => setCamera(!camera)}>{camera ? 'Stop camera' : 'Start camera'}</button></p>
           {camera && <PostBarcodeCamera onScan={add} />}
           <form onSubmit={(e) => { e.preventDefault(); if (add(typed)) setTyped(''); }} style={grid}>
@@ -100,6 +139,8 @@ export default function PostScanPage() {
         {rows.map((row) => (
           <section key={row.number} className={s.card}>
             <strong>{row.number}</strong>
+            {row.tariff && <span className={s.hint}> India Post base tariff ₹{row.tariff}</span>}
+            {row.pinMismatch && <p role="alert">The two PIN codes read differently. Check the PIN.</p>}
             <div style={grid}>
               <label>Client{clientSelect(row.clientId, (v) => change(row.number, 'clientId', v), 'Client')}</label>
               {FIELDS.map(([key, label, type]) => (

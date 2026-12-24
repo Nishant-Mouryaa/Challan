@@ -23,6 +23,7 @@ export default withMisWorkspace(['POST'], async (req, res, { workspaceId, supaba
       client_id: row.clientId,
       booking_date: row.bookingDate,
       recipient_name: text(row.recipientName),
+      recipient_address: text(row.address),
       destination_city: text(row.city),
       destination_state: text(row.state),
       destination_pincode: text(row.pincode),
