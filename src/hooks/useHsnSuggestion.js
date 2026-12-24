@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { suggestClassification } from '../utils/productCategory.mjs';
+import { suggestProductClassification } from '../utils/productClassification.mjs';
 import { findHsnSuggestions, loadHsnCodes } from '../utils/hsnSuggestions.mjs';
 
 export function useHsnSuggestion(description, sourceCategory = '') {
@@ -7,12 +7,12 @@ export function useHsnSuggestion(description, sourceCategory = '') {
   const [codes, setCodes] = useState(null);
   const [searchText, setSearchText] = useState('');
   const classification = useMemo(
-    () => suggestClassification(text, sourceCategory),
+    () => suggestProductClassification(text, sourceCategory),
     [text, sourceCategory]
   );
 
   useEffect(() => {
-    if (classification || text.length < 4 || codes) return undefined;
+    if (classification?.heading || text.length < 4 || codes) return undefined;
     let active = true;
     loadHsnCodes().then((list) => {
       if (active) setCodes(list);
@@ -28,7 +28,13 @@ export function useHsnSuggestion(description, sourceCategory = '') {
   }, [text]);
 
   return useMemo(() => {
-    if (classification) return classification;
+    if (classification?.heading) {
+      return {
+        hsnCode: classification.heading,
+        label: classification.label,
+        category: classification.category,
+      };
+    }
     if (!codes || searchText !== text) return null;
     const match = findHsnSuggestions(searchText, codes, 1)[0];
     return match ? { hsnCode: match.code, label: match.description, category: '' } : null;
