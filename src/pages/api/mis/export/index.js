@@ -8,7 +8,6 @@ import {
   withMisWorkspace,
 } from '../../../../lib/misApi';
 import MIS_EXPORT_COLUMNS from '../../../../lib/misExportColumns';
-import { parsePostNumber } from '../../../../utils/indiaPost.mjs';
 
 const DEFAULT_EXPORT_COLUMN_KEYS = MIS_EXPORT_COLUMNS
   .filter((column) => column.defaultSelected)
@@ -136,7 +135,7 @@ export default withMisWorkspace(
 
     const courier = queryString(req.query.courier, 'Courier') || 'all';
 
-    if (!['all', 'DTDC', 'INDIA_POST'].includes(courier)) {
+    if (!['all', 'DTDC', 'INDIA_POST', 'BLUE_DART'].includes(courier)) {
       throw apiError(400, 'Courier is invalid.');
     }
 
@@ -244,12 +243,9 @@ export default withMisWorkspace(
       );
     }
 
-    // Only India Post numbers have the 2 letters + 9 digits + IN form.
     const rows = courier === 'all'
       ? allRows
-      : allRows.filter(
-        (row) => Boolean(parsePostNumber(row.consignment_no)) === (courier === 'INDIA_POST')
-      );
+      : allRows.filter((row) => row.carrier === courier);
 
     if (!rows.length) {
       throw apiError(
@@ -422,7 +418,7 @@ export default withMisWorkspace(
     }
 
     const fileName =
-      `${{ all: 'All', DTDC: 'DTDC', INDIA_POST: 'IndiaPost' }[courier]}-MIS-${safeFilePart(client?.name || 'all-clients')}-` +
+      `${{ all: 'All', DTDC: 'DTDC', INDIA_POST: 'IndiaPost', BLUE_DART: 'BlueDart' }[courier]}-MIS-${safeFilePart(client?.name || 'all-clients')}-` +
       `${from}-to-${to}.xlsx`;
 
     res.setHeader(

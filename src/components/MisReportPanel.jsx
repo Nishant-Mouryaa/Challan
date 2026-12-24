@@ -629,7 +629,7 @@ export default function MisReportPanel({
 
       <div className={s.body}>
         <div className={s.actions} role="group" aria-label="Courier">
-          {[['all', 'All couriers'], ['DTDC', 'DTDC'], ['INDIA_POST', 'India Post']].map(([value, label]) => (
+          {[['all', 'All couriers'], ['DTDC', 'DTDC'], ['INDIA_POST', 'India Post'], ['BLUE_DART', 'Blue Dart']].map(([value, label]) => (
             <button
               key={value}
               type="button"

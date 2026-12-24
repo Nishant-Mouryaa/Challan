@@ -117,6 +117,11 @@ const navGroups = [
       href: '/post-scan',
     },
     {
+      label: 'Scan Blue Dart',
+      icon: 'files',
+      href: '/blue-dart-scan',
+    },
+    {
       label: 'MIS billing',
       icon: 'receipt',
       href: '/mis-billing',

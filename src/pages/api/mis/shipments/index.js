@@ -12,6 +12,10 @@ import MIS_EXPORT_COLUMNS from '../../../../lib/misExportColumns';
 
 const SHIPMENT_COLUMNS = [
   'id',
+  'carrier',
+  'length_cm',
+  'width_cm',
+  'height_cm',
   'consignment_no',
   'parent_consignment_no',
   'booking_reference',
@@ -19,6 +23,8 @@ const SHIPMENT_COLUMNS = [
   'source_customer_name',
   'sender_name',
   'recipient_name',
+  'recipient_contact_name',
+  'recipient_contact_phone',
   'recipient_address',
   'content',
   'received_by',
@@ -186,7 +192,7 @@ export default withMisWorkspace(
 
     const courier = queryString(req.query.courier, 'Courier') || 'all';
 
-    if (!['all', 'DTDC', 'INDIA_POST'].includes(courier)) {
+    if (!['all', 'DTDC', 'INDIA_POST', 'BLUE_DART'].includes(courier)) {
       throw apiError(400, 'Courier is invalid.');
     }
 
@@ -392,6 +398,10 @@ export default withMisWorkspace(
       shipments: rows.map((row) => ({
         id: row.id,
 
+        carrier: row.carrier,
+        lengthCm: row.length_cm,
+        widthCm: row.width_cm,
+        heightCm: row.height_cm,
         consignmentNo: row.consignment_no,
         parentConsignmentNo: row.parent_consignment_no,
 
@@ -406,6 +416,8 @@ export default withMisWorkspace(
         senderName: row.sender_name,
 
         recipientName: row.recipient_name,
+        contactName: row.recipient_contact_name,
+        recipientPhone: row.recipient_contact_phone,
         recipientAddress: row.recipient_address,
         content: row.content,
         receivedBy: row.received_by,

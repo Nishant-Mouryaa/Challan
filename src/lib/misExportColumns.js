@@ -1,4 +1,10 @@
 const MIS_EXPORT_COLUMNS = [
+  { key: 'contactName', header: 'Contact person', source: 'recipient_contact_name', previewKey: 'contactName', width: 25 },
+  { key: 'recipientPhone', header: 'Contact phone', source: 'recipient_contact_phone', previewKey: 'recipientPhone', width: 20 },
+  { key: 'carrier', header: 'Courier', source: 'carrier', previewKey: 'carrier', width: 16 },
+  { key: 'lengthCm', header: 'Length (cm)', source: 'length_cm', previewKey: 'lengthCm', width: 15 },
+  { key: 'widthCm', header: 'Width (cm)', source: 'width_cm', previewKey: 'widthCm', width: 15 },
+  { key: 'heightCm', header: 'Height (cm)', source: 'height_cm', previewKey: 'heightCm', width: 15 },
   {
     key: 'consignmentNo',
     header: 'Consignment No.',
