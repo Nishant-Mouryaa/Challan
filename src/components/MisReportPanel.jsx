@@ -20,6 +20,7 @@ function buildShipmentParams(query, page, pageSize) {
     sortBy: query.sortBy,
     sortDirection: query.sortDirection,
     deliveryStatus: query.deliveryStatus,
+    courier: query.courier,
 
     // Matches the existing endpoint's parent-only reporting.
     includeChildren: 'false',
@@ -60,6 +61,7 @@ export default function MisReportPanel({
   const [consignmentSearch, setConsignmentSearch] = useState('');
   const [contentSearch, setContentSearch] = useState('');
   const [deliveryStatus, setDeliveryStatus] = useState('all');
+  const [courier, setCourier] = useState('all');
   const [exportColumnKeys, setExportColumnKeys] = useState(
     DEFAULT_EXPORT_COLUMN_KEYS
   );
@@ -164,6 +166,7 @@ export default function MisReportPanel({
       content: query.content,
       fields: exportColumnKeys.join(','),
       deliveryStatus: query.deliveryStatus,
+      courier: query.courier,
     };
 
     if (query.search) {
@@ -505,6 +508,7 @@ export default function MisReportPanel({
       search: consignmentSearch.trim(),
       content: contentSearch.trim(),
       deliveryStatus,
+      courier,
       page: 1,
       sortBy: 'bookingDate',
       sortDirection: 'desc',
@@ -624,6 +628,30 @@ export default function MisReportPanel({
       </div>
 
       <div className={s.body}>
+        <div className={s.actions} role="group" aria-label="Courier">
+          {[['all', 'All couriers'], ['DTDC', 'DTDC'], ['INDIA_POST', 'India Post']].map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              className={courier === value ? s.primary : s.secondary}
+              aria-pressed={courier === value}
+              disabled={loading}
+              onClick={() => {
+                if (value === courier) return;
+                setCourier(value);
+                // Refresh a report that is already on screen.
+                if (query) {
+                  setReport(null);
+                  setLoading(true);
+                  setQuery({ ...query, courier: value, page: 1 });
+                }
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
         <form onSubmit={handlePreview}>
           <div className={s.reportFilters}>
             <label className={s.field}>

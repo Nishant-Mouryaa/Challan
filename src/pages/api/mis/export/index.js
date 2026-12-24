@@ -8,6 +8,7 @@ import {
   withMisWorkspace,
 } from '../../../../lib/misApi';
 import MIS_EXPORT_COLUMNS from '../../../../lib/misExportColumns';
+import { parsePostNumber } from '../../../../utils/indiaPost.mjs';
 
 const DEFAULT_EXPORT_COLUMN_KEYS = MIS_EXPORT_COLUMNS
   .filter((column) => column.defaultSelected)
@@ -133,6 +134,12 @@ export default withMisWorkspace(
       );
     }
 
+    const courier = queryString(req.query.courier, 'Courier') || 'all';
+
+    if (!['all', 'DTDC', 'INDIA_POST'].includes(courier)) {
+      throw apiError(400, 'Courier is invalid.');
+    }
+
     const requestedFields = queryString(
       req.query.fields,
       'Export fields'
@@ -210,7 +217,7 @@ export default withMisWorkspace(
     };
 
     const {
-      data: rows,
+      data: allRows,
       error: exportError,
     } = await supabase.rpc(
       'get_mis_export_rows',
@@ -226,16 +233,23 @@ export default withMisWorkspace(
 
     if (exportError) throw exportError;
 
-    if (!Array.isArray(rows)) {
+    if (!Array.isArray(allRows)) {
       throw new Error('Unexpected export result.');
     }
 
-    if (rows.length > MAX_EXPORT_ROWS) {
+    if (allRows.length > MAX_EXPORT_ROWS) {
       throw apiError(
         413,
         'This report exceeds 10,000 shipments. Choose a smaller booking-date range.'
       );
     }
+
+    // Only India Post numbers have the 2 letters + 9 digits + IN form.
+    const rows = courier === 'all'
+      ? allRows
+      : allRows.filter(
+        (row) => Boolean(parsePostNumber(row.consignment_no)) === (courier === 'INDIA_POST')
+      );
 
     if (!rows.length) {
       throw apiError(
@@ -408,7 +422,7 @@ export default withMisWorkspace(
     }
 
     const fileName =
-      `DTDC-MIS-${safeFilePart(client?.name || 'all-clients')}-` +
+      `${{ all: 'All', DTDC: 'DTDC', INDIA_POST: 'IndiaPost' }[courier]}-MIS-${safeFilePart(client?.name || 'all-clients')}-` +
       `${from}-to-${to}.xlsx`;
 
     res.setHeader(

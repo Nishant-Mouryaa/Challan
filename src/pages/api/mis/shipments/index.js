@@ -184,6 +184,12 @@ export default withMisWorkspace(
       );
     }
 
+    const courier = queryString(req.query.courier, 'Courier') || 'all';
+
+    if (!['all', 'DTDC', 'INDIA_POST'].includes(courier)) {
+      throw apiError(400, 'Courier is invalid.');
+    }
+
     const sortKey =
       queryString(req.query.sortBy, 'Sort field') ||
       'bookingDate';
@@ -273,6 +279,10 @@ export default withMisWorkspace(
 
     if (clientId) {
       query = query.eq('client_id', clientId);
+    }
+
+    if (courier !== 'all') {
+      query = query.eq('carrier', courier);
     }
 
     if (from) {
