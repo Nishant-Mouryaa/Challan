@@ -71,13 +71,15 @@ export default function BlueDartScanPage() {
       setReading('Reading photo ' + (i + 1) + ' of ' + files.length + '…');
       try {
         const found = await readBlueDartPhoto(file);
-        if (merge(found)) count++;
-        else failed.push(file.name);
+        if (merge(found)) {
+          count++;
+          if (found.quality?.warnings?.length) failed.push(file.name + ' (quality: ' + found.quality.warnings.join(', ') + ')');
+        } else failed.push(file.name);
       } catch (e) { failed.push(file.name + ' (' + e.message + ')'); }
     }
     setReading('');
     setMessage('Read ' + count + ' photos. Check the details before saving.' +
-      (failed.length ? ' Could not read: ' + failed.join(', ') + '. Add the number manually or retake the photo.' : ''));
+      (failed.length ? ' Needs attention: ' + failed.join(', ') + '. Add the number manually or retake poor-quality photos.' : ''));
   };
 
   const change = (number, key, value) => updateRows(rowsRef.current.map((r) => r.number === number ? { ...r, [key]: value } : r));
@@ -105,7 +107,7 @@ export default function BlueDartScanPage() {
       <header className={s.header}><h1>Scan Blue Dart shipments</h1></header>
       <section className={s.card}>
         <label>Client for new scans{clientSelect(clientId, setClientId, 'Client for new scans')}</label>
-        <p className={s.hint}>Upload shipment photos to read the AWB and visible details. Review actual weight and dimensions before saving. Rescanning an AWB refreshes detected receiver fields. Handwriting may need correction.</p>
+        <p className={s.hint}>Upload shipment photos to read the AWB and visible details. Hold the phone directly above the label, fill the frame, avoid glare/shadows, and keep it well lit and in focus. Review actual weight and dimensions before saving. Rescanning an AWB refreshes detected receiver fields. Handwriting may need correction.</p>
         <p><label>Add shipment photos <input type="file" accept="image/*" multiple disabled={Boolean(reading) || busy} onChange={readPhotos} /></label></p>
         <p role="status">{reading}</p>
         <form style={grid} onSubmit={(e) => {

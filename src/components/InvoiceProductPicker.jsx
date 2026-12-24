@@ -3,9 +3,13 @@ import { authenticatedFetch } from '../lib/supabaseClient';
 import { displayBarcode as readable, normalizeBarcode } from '../utils/retailBarcode.mjs';
 import RetailBarcodeCamera from './RetailBarcodeCamera';
 import HsnCodeLookup from './HsnCodeLookup';
+<<<<<<< Updated upstream
 import { suggestProductClassification } from '../utils/productClassification.mjs';
 import ProductTariffSuggestions from './ProductTariffSuggestions';
 import ProductLabelReader from './ProductLabelReader';
+=======
+import { useHsnSuggestion } from '../hooks/useHsnSuggestion';
+>>>>>>> Stashed changes
 import s from '../styles/productScanner.module.css';
 
 const emptyProduct = () => ({ barcode: '', description: '', hsnCode: '', category: '' });
@@ -25,9 +29,29 @@ export default function InvoiceProductPicker({ onAdd, onClose }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sourceCategory, setSourceCategory] = useState('');
+<<<<<<< Updated upstream
   const [lookupMatches, setLookupMatches] = useState([]);
   const [lookupPartial, setLookupPartial] = useState(false);
   const [hsnSearch, setHsnSearch] = useState({ query: '', revision: 0 });
+=======
+  // The HSN we filled in ourselves. A code the user typed is never overwritten.
+  const autoHsn = useRef('');
+  const manualHsn = useRef(false);
+  const suggestion = useHsnSuggestion(form.description, sourceCategory);
+
+  useEffect(() => {
+    if (stage !== 'form' || !suggestion) return;
+    const canFill = !manualHsn.current && (
+      !form.hsnCode || form.hsnCode === autoHsn.current
+    );
+    const hsnCode = canFill ? suggestion.hsnCode : form.hsnCode;
+    const category = form.category || suggestion.category;
+    if (hsnCode === form.hsnCode && category === form.category) return;
+    if (canFill) autoHsn.current = hsnCode;
+    setForm((current) => ({ ...current, hsnCode, category }));
+    if (hsnCode !== form.hsnCode) setConfirmed(false);
+  }, [stage, suggestion, form.hsnCode, form.category]);
+>>>>>>> Stashed changes
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -52,9 +76,14 @@ export default function InvoiceProductPicker({ onAdd, onClose }) {
     setCamera(false);
     setForm({ barcode: readable(product.barcode), description: product.description || '', hsnCode: product.hsnCode || '', category: product.category || '' });
     setSourceCategory('');
+<<<<<<< Updated upstream
     setLookupMatches([]);
     setLookupPartial(false);
     setHsnSearch({ query: '', revision: 0 });
+=======
+    autoHsn.current = '';
+    manualHsn.current = false;
+>>>>>>> Stashed changes
     setEditingId(product.id ?? null);
     setConfirmed(Boolean(product.id));
     setRemember(true);
@@ -85,16 +114,35 @@ export default function InvoiceProductPicker({ onAdd, onClose }) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       if (!data.found) throw new Error('Product not found. Type its name and a category and HSN will be suggested.');
+<<<<<<< Updated upstream
       setLookupMatches(data.matches || []);
       setLookupPartial(Boolean(data.partial));
+=======
+      setSourceCategory(data.sourceCategory);
+      applyDescription(data.description);
+      setConfirmed(false);
+>>>>>>> Stashed changes
     } catch (err) { setError(err.message || 'Product lookup unavailable.'); }
     finally { setBusy(false); }
   };
 
+<<<<<<< Updated upstream
   // Changing the description invalidates the previous classification confirmation.
   const applyDescription = (description, source) => {
     const suggestion = suggestProductClassification(description, source);
     setForm((current) => ({ ...current, description, category: suggestion?.category || '' }));
+=======
+  // Clear only our own previous suggestion when the description changes.
+  const applyDescription = (description) => {
+    const previousAutoHsn = autoHsn.current;
+    autoHsn.current = '';
+    setForm((current) => ({
+      ...current,
+      description,
+      category: '',
+      hsnCode: previousAutoHsn && current.hsnCode === previousAutoHsn ? '' : current.hsnCode,
+    }));
+>>>>>>> Stashed changes
     setConfirmed(false);
   };
 
@@ -140,6 +188,7 @@ export default function InvoiceProductPicker({ onAdd, onClose }) {
     setStage(next);
   };
   const update = (key, value) => {
+    if (key === 'hsnCode') manualHsn.current = true;
     setForm((current) => ({ ...current, [key]: value }));
     if (key === 'barcode') {
       setLookupMatches([]);
@@ -218,6 +267,7 @@ export default function InvoiceProductPicker({ onAdd, onClose }) {
           applyDescription(text, '');
         }} />}
         <label className={s.field}>Description of goods
+<<<<<<< Updated upstream
           <textarea value={form.description} maxLength={500} onChange={(e) => {
             setSourceCategory('');
             applyDescription(e.target.value, '');
@@ -228,6 +278,15 @@ export default function InvoiceProductPicker({ onAdd, onClose }) {
           onSearchHeading={(query) => setHsnSearch((previous) => ({ query, revision: previous.revision + 1 }))} />
         <HsnCodeLookup key={hsnSearch.revision} itemIndex="catalogue" initialQuery={hsnSearch.query}
           onSelect={(match) => update('hsnCode', match.code)} />
+=======
+          <textarea value={form.description} maxLength={500} onChange={(e) => applyDescription(e.target.value)} />
+        </label>
+        {suggestion && <div className={s.lookup}>
+          <small>{suggestion.category && <>Category: <strong>{suggestion.category}</strong> ? </>}Suggested HSN {suggestion.hsnCode} ({suggestion.label})</small>
+          {form.hsnCode !== suggestion.hsnCode && <button type="button" className={s.secondary} onClick={() => update('hsnCode', suggestion.hsnCode)}>Use {suggestion.hsnCode}</button>}
+        </div>}
+        <HsnCodeLookup itemIndex="catalogue" onSelect={(match) => update('hsnCode', match.code)} />
+>>>>>>> Stashed changes
         <label className={s.field}>HSN code
           <input value={form.hsnCode} inputMode="numeric" maxLength={8} onChange={(e) => update('hsnCode', e.target.value.replace(/\D/g, ''))} />
         </label>

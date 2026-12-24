@@ -6,42 +6,7 @@ import React, {
 
 import s from '../styles/invoiceWorkspace.module.css';
 
-let hsnCodesRequest;
-
-const loadHsnCodes = () => {
-  if (!hsnCodesRequest) {
-    hsnCodesRequest = fetch('/hsn-codes.json')
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(
-            `Failed to load HSN codes (${response.status})`
-          );
-        }
-
-        return response.json();
-      })
-      .then((codes) => {
-        if (
-          !Array.isArray(codes) ||
-          !codes.every(
-            (entry) =>
-              typeof entry?.description === 'string' &&
-              typeof entry?.code === 'string'
-          )
-        ) {
-          throw new Error('Invalid HSN code list format.');
-        }
-
-        return codes;
-      })
-      .catch((error) => {
-        hsnCodesRequest = undefined;
-        throw error;
-      });
-  }
-
-  return hsnCodesRequest;
-};
+import { loadHsnCodes } from '../utils/hsnSuggestions.mjs';
 
 const HsnCodeLookup = ({
   itemIndex,
