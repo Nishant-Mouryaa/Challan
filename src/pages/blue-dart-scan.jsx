@@ -68,7 +68,7 @@ export default function BlueDartScanPage() {
     const failed = [];
     let count = 0;
     for (const [i, file] of files.entries()) {
-      setReading('Reading photo ' + (i + 1) + ' of ' + files.length + '…');
+      setReading('Reading photo ' + (i + 1) + ' of ' + files.length + 'â€¦');
       try {
         const found = await readBlueDartPhoto(file);
         if (merge(found)) count++;
@@ -133,7 +133,7 @@ export default function BlueDartScanPage() {
       </section>)}
       {rows.length > 0 && <button type="button" className={s.primary}
         disabled={busy || Boolean(reading) || rows.some((r) => !r.clientId || !r.bookingDate)}
-        onClick={save}>{busy ? 'Saving…' : 'Save ' + rows.length + ' to MIS'}</button>}
+        onClick={save}>{busy ? 'Savingâ€¦' : 'Save ' + rows.length + ' to MIS'}</button>}
     </div>
   </MainLayout>;
 }
