@@ -129,6 +129,16 @@ const navGroups = [
   ],
 },
   {
+    label: 'Weight reporting',
+    items: [
+      {
+        label: 'Weight MIS',
+        icon: 'files',
+        href: '/weight-mis',
+      },
+    ],
+  },
+  {
     label: 'MIS accounts',
     items: [
       {
