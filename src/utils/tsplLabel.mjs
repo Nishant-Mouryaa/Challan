@@ -1,3 +1,5 @@
+import { labelFontSize } from './addressLabel.mjs';
+
 // Renders an address label as a 1-bit image and wraps it in TSPL commands.
 // Assumes a 203 dpi head (8 dots per mm) with 72 mm printable width.
 export const DOTS_WIDTH = 576;
@@ -36,7 +38,8 @@ export function drawLabel(ctx, label) {
   const font = (size, bold) => `${bold ? 'bold ' : ''}${size}px Arial, sans-serif`;
 
   // Try the largest text first and shrink until everything fits.
-  for (let size = 34; size >= 22; size -= 2) {
+  const requested = Math.round(labelFontSize(label.fontSize) * 203 / 72);
+  for (let size = requested; size >= 22; size -= 2) {
     const rows = [];
     let y = MARGIN;
     const add = (texts, px, bold) => {

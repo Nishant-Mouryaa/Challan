@@ -11,3 +11,32 @@
 .sticker strong { display: block; font-size: 12px; margin: 10px 0 4px; }
 .tracking { margin-top: 10px; font-size: 12px; }
 @media (max-width: 600px) { .page { padding: 10px; } .card { padding: 12px; } }
+
+.intro span { color: #a51d38; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.intro h1 { margin: 4px 0; font-size: clamp(24px, 4vw, 34px); line-height: 1.15; }
+.intro p { margin: 6px 0; color: #536172; }
+.fontControl { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; padding: 12px; background: #f4f6f9; border-radius: 10px; }
+.fontControl small { display: block; color: #536172; margin-top: 3px; }
+.stepper { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.stepper button { width: 40px; height: 40px; border: 1px solid #b9c3ce; border-radius: 8px; background: white; font-size: 22px; cursor: pointer; color: #202938; }
+.stepper button:disabled { opacity: .45; }
+.stepper output { min-width: 44px; text-align: center; font-weight: 700; font-size: 14px; }
+.sticker { font-size: var(--label-font, 12pt); line-height: 1.25; }
+.sticker strong { font-size: .8em; }
+.sticker .tracking { font-size: .8em; }
+
+@media (max-width: 600px) {
+  .page { padding: 0; width: 100%; box-sizing: border-box; }
+  .intro { padding: 2px 2px 4px; }
+  .card { padding: 14px; margin: 12px 0; border-radius: 14px; }
+  .grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .grid label { font-size: 14px; gap: 5px; }
+  .grid input, .grid textarea { width: 100%; box-sizing: border-box; min-height: 46px; padding: 10px 12px; font-size: 16px; border-radius: 9px; }
+  .grid textarea { min-height: 74px; resize: vertical; }
+  .fontControl { align-items: flex-start; flex-wrap: wrap; }
+  .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .actions button { min-height: 46px; padding: 9px 7px; font-size: 14px; line-height: 1.2; }
+  .actions button:first-child { grid-column: 1 / -1; }
+  .sticker { margin: 12px auto 0; max-width: 100%; }
+  .preview { height: 360px; }
+}

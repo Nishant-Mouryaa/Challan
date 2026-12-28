@@ -1,5 +1,8 @@
 export const LABEL_WIDTH = 76.2;
 export const LABEL_HEIGHT = 101.6;
+export const DEFAULT_LABEL_FONT = 12;
+export const labelFontSize = (value) => Number.isFinite(Number(value)) && value !== '' && value != null
+  ? Math.min(18, Math.max(8, Math.round(Number(value)))) : DEFAULT_LABEL_FONT;
 
 export function createAddressLabel(jsPDF, label) {
   const pdf = new jsPDF({ unit: 'mm', format: [LABEL_WIDTH, LABEL_HEIGHT], orientation: 'portrait' });
@@ -9,7 +12,7 @@ export function createAddressLabel(jsPDF, label) {
     { title: 'TO', text: [label.name, label.company, label.address, [label.city, label.state, label.pin].map(clean).filter(Boolean).join(', '), label.phone && 'Phone: ' + label.phone].map(clean).filter(Boolean), size: 11 },
     { title: 'FROM', text: [label.sender].map(clean).filter(Boolean), size: 9 },
   ];
-  let size = 11;
+  let size = labelFontSize(label.fontSize);
   let layout;
   const measure = () => {
     let height = 0;
