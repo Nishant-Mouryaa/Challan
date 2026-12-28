@@ -1,5 +1,4 @@
 import { useState, useCallback, useRef } from 'react';
-import { generateChallanNumber } from '../utils/generateChallanNumber';
 import { convertAmountToWords } from '../utils/amountInWords';
 import { authenticatedFetch } from '../lib/supabaseClient';
 
@@ -11,7 +10,7 @@ const serializeChallan = (data) => {
 export const useChallan = (initialData = null) => {
   const [challanData, setChallanData] = useState(
     initialData || {
-      challanNo: generateChallanNumber(),
+      challanNo: '',
       date: new Date().toISOString().split('T')[0],
       senderId: null,
       senderDetails: {
@@ -84,7 +83,9 @@ export const useChallan = (initialData = null) => {
 
       savedIdRef.current = result.id;
       setSavedId(result.id);
-      savedSnapshotRef.current = serializeChallan(challanData);
+      const numberedData = { ...challanData, challanNo: result.challanNo };
+      setChallanData((previous) => ({ ...previous, challanNo: result.challanNo }));
+      savedSnapshotRef.current = serializeChallan(numberedData);
       setSavedChallans((prev) => [result, ...prev.filter((item) => item.id !== result.id)]);
       return { ...result, wasUpdate: Boolean(existingId) };
     } catch (err) {
@@ -155,7 +156,7 @@ export const useChallan = (initialData = null) => {
   }, []);
 
   const blankChallan = () => ({
-    challanNo: generateChallanNumber(),
+    challanNo: '',
     date: new Date().toISOString().split('T')[0],
     senderId: null,
     senderDetails: {

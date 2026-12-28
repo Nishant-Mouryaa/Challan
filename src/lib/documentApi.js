@@ -11,7 +11,7 @@ const documentConfig = {
     date: (data) => data.date,
     party: (data) => data.receiverDetails?.name,
     isValid: (data) =>
-      Boolean(data.challanNo && data.receiverDetails?.name && data.items?.length),
+      Boolean(data.receiverDetails?.name && data.items?.length),
   },
   international_invoice: {
     label: 'Invoice',
@@ -137,6 +137,11 @@ function reportError(res, action, error) {
         ? error.message
         : 'Document storage failed. Please try again.',
   });
+}
+
+function isReservedNumber(error) {
+  return error?.code === '23505' &&
+    (error.message === 'DOCUMENT_NUMBER_RESERVED' || error.constraint === 'document_number_reservation');
 }
 
 function methodNotAllowed(res, methods) {
@@ -290,6 +295,7 @@ export async function handleDocumentCollection(req, res, kind) {
       target_payload: row.payload,
     });
 
+    if (isReservedNumber(error)) return duplicateNumber(res, config, row.document_number);
     if (error) throw error;
     return res.status(201).json(toDocument(Array.isArray(data) ? data[0] : data));
   } catch (error) {
@@ -344,6 +350,7 @@ export async function handleDocumentItem(req, res, kind) {
       }
 
       const updatedDocument = { ...current.payload, ...body };
+      if (kind === 'challan') updatedDocument.challanNo = current.document_number;
       const validationError = config.validationError
         ? config.validationError(updatedDocument)
         : config.isValid(updatedDocument)
@@ -375,6 +382,7 @@ export async function handleDocumentItem(req, res, kind) {
         .select(recordColumns)
         .single();
 
+      if (isReservedNumber(error)) return duplicateNumber(res, config, nextRow.document_number);
       if (error) throw error;
       return res.status(200).json(toDocument(data));
     }

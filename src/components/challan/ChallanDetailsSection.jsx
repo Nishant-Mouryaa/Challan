@@ -27,7 +27,7 @@ export default function ChallanDetailsSection({
             <label>Challan Number</label>
             <input
               type="text"
-              value={challanData.challanNo}
+              value={challanData.challanNo || 'Assigned when saved'}
               disabled
               readOnly
             />

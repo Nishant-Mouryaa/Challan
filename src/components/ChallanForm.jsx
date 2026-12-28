@@ -504,7 +504,7 @@ const ChallanForm = ({ initialData = null }) => {
                 <button type="button" className={[documentStyles.button, documentStyles.primaryButton].join(" ")} onClick={handleSave} disabled={loading || (isSaved && !hasUnsavedChanges)} title={isSaved && !hasUnsavedChanges ? "Make a change to this challan before updating." : undefined}>
                   {loading ? "Saving..." : isSaved ? "Update Challan" : "Save Challan"}
                 </button>
-                <button type="button" className={[documentStyles.button, documentStyles.secondaryButton].join(" ")} onClick={() => setShowPreview(true)} disabled={loading || !challanData.receiverDetails.name}>Preview &amp; Print</button>
+                  <button type="button" className={[documentStyles.button, documentStyles.secondaryButton].join(" ")} onClick={() => setShowPreview(true)} disabled={loading || !isSaved || hasUnsavedChanges} title={!isSaved || hasUnsavedChanges ? 'Save the challan before printing.' : undefined}>Preview &amp; Print</button>
                 {isSaved && !initialData && <button type="button" onClick={handleStartNew} className={documentStyles.resetButton} disabled={loading}>+ New challan</button>}
               </>
             )}

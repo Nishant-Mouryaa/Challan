@@ -29,24 +29,43 @@ export default async function handler(req, res) {
 
     if (error) throw error;
 
+    const isReserved = async (number) => {
+      const { data: reservation, error: lookupError } = await supabase
+        .from('document_number_reservations')
+        .select('number_key')
+        .eq('workspace_id', access.workspace.id)
+        .eq('kind', 'international_invoice')
+        .eq('number_key', String(number).trim().toLowerCase())
+        .maybeSingle();
+      if (lookupError) throw lookupError;
+      return Boolean(reservation);
+    };
+
     const check = Array.isArray(req.query.check) ? req.query.check[0] : req.query.check;
     if (check !== undefined) {
       const excludeId = Array.isArray(req.query.excludeId)
         ? req.query.excludeId[0]
         : req.query.excludeId;
       const wanted = String(check).trim().toLowerCase();
+      const ownNumber = excludeId && data.some((row) => row.id === excludeId &&
+        String(row.document_number || '').trim().toLowerCase() === wanted);
       const taken =
         Boolean(wanted) &&
-        data.some(
+        (data.some(
           (row) =>
             row.id !== excludeId &&
             String(row.document_number || '').trim().toLowerCase() === wanted
-        );
+        ) || (!ownNumber && await isReserved(wanted)));
       return res.status(200).json({ number: String(check).trim(), taken });
     }
 
-    const number = computeNextInvoiceNumber(data.map((row) => row.document_number));
-    return res.status(200).json({ number });
+    const numbers = data.map((row) => row.document_number);
+    let number = computeNextInvoiceNumber(numbers);
+    for (let attempt = 0; attempt < 10000; attempt += 1) {
+      if (!(await isReserved(number))) return res.status(200).json({ number });
+      number = computeNextInvoiceNumber([number, ...numbers]);
+    }
+    return res.status(409).json({ error: 'No available invoice number found.' });
   } catch (error) {
     console.error('Error working out the next invoice number:', error);
     return res.status(500).json({ error: 'Could not work out the next invoice number.' });
