@@ -81,10 +81,33 @@ const QuotationForm = ({ initialData = null }) => {
   const [downloading, setDownloading] = useState(false);
   const [notice, setNotice] = useState({ type: '', text: '' });
   const [portalReady, setPortalReady] = useState(false);
+  const [savedQuotations, setSavedQuotations] = useState([]);
+  const [pricingSourceId, setPricingSourceId] = useState('');
+  const [loadingPricingSources, setLoadingPricingSources] = useState(true);
   const exportRef = useRef(null);
 
   useEffect(() => {
     setPortalReady(true);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadPricingSources = async () => {
+      try {
+        const response = await authenticatedFetch('/api/quotations');
+        if (!response.ok) throw new Error('Unable to load saved quotations.');
+        const quotations = await response.json();
+        if (!cancelled) setSavedQuotations(Array.isArray(quotations) ? quotations : []);
+      } catch (error) {
+        if (!cancelled) setNotice({ type: 'error', text: error.message || 'Unable to load saved quotations.' });
+      } finally {
+        if (!cancelled) setLoadingPricingSources(false);
+      }
+    };
+    loadPricingSources();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -151,6 +174,27 @@ const QuotationForm = ({ initialData = null }) => {
       toName: client.contactPerson || previous.toName,
       toAddress: [client.address, lastLine].filter(Boolean).join('\n'),
     }));
+  };
+
+  const applyPricingFromQuotation = () => {
+    const source = savedQuotations.find((quotation) => String(quotation.id) === pricingSourceId);
+    if (!source) return;
+
+    const normalized = normalizeQuotation(source);
+    setData((previous) => ({
+      ...previous,
+      rateSections: JSON.parse(JSON.stringify(normalized.rateSections || [])),
+      params: { ...(normalized.params || {}) },
+      notes: JSON.parse(JSON.stringify(normalized.notes || [])),
+      includeNotes: normalized.includeNotes,
+      terms: JSON.parse(JSON.stringify(normalized.terms || [])),
+      includeTerms: normalized.includeTerms,
+      footerText: normalized.footerText,
+    }));
+    setNotice({
+      type: 'success',
+      text: `Copied rates and commercial details from ${source.quotationNo || source.toCompany || 'the saved quotation'}.`,
+    });
   };
 
   /* ---------- actions ---------- */
@@ -495,6 +539,38 @@ const QuotationForm = ({ initialData = null }) => {
           <section className={styles.card}>
             <h2>Quotation &amp; client</h2>
             <div className={styles.grid}>
+              <div className={styles.wide}>
+                <div className={styles.pricingSource}>
+                  <Field label="Use pricing from a saved quotation (for a new client)">
+                    <select
+                      value={pricingSourceId}
+                      onChange={(event) => setPricingSourceId(event.target.value)}
+                      disabled={loadingPricingSources}
+                    >
+                      <option value="">
+                        {loadingPricingSources ? 'Loading saved quotations…' : '-- Select a saved quotation --'}
+                      </option>
+                      {savedQuotations.map((quotation) => (
+                        <option key={quotation.id} value={String(quotation.id)}>
+                          {quotation.quotationNo || 'Quotation'} — {quotation.toCompany || 'Unknown client'}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <button
+                    type="button"
+                    className={`${workspace.button} ${workspace.secondaryButton}`}
+                    onClick={applyPricingFromQuotation}
+                    disabled={!pricingSourceId}
+                  >
+                    Apply pricing
+                  </button>
+                </div>
+                <p className={styles.hint}>
+                  Copies rates, parameters, notes, terms and footer while keeping the new client's
+                  details unchanged.
+                </p>
+              </div>
               <Field label="Quotation no.">
                 <input
                   value={data.quotationNo}
