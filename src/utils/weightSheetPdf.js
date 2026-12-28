@@ -1,4 +1,5 @@
 import { clampBoxCount, DEFAULT_MIN_CHARGEABLE, DEFAULT_RATE_PER_KG, MAX_BOXES_ONE_PAGE } from './weightSheet.js';
+import { addWeightSheetTextLayer, encodeWeightSheetPdfData } from './weightSheetPdfData.mjs';
 
 export function weightSheetPdfPages(sheet) {
   const boxCount = clampBoxCount(sheet.boxCount ?? sheet.rows?.length);
@@ -21,12 +22,15 @@ export function weightSheetPdfPages(sheet) {
   return pages;
 }
 
-export async function downloadWeightSheetPdf(root, sheetNo) {
+export async function downloadWeightSheetPdf(root, sheet) {
   const pages = Array.from(root?.querySelectorAll('[data-weight-pdf-page]') || []);
   if (!pages.length) throw new Error('The sheet preview is unavailable.');
   if (document.fonts?.ready) await document.fonts.ready;
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')]);
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
+  const [firstPage] = weightSheetPdfPages(sheet);
+  const keywords = encodeWeightSheetPdfData({ ...firstPage, rows: firstPage.totalsRows });
+  pdf.setProperties({ title: 'Shipment Weight & Dimensions', subject: 'Weight sheet', keywords });
   for (const [index, page] of pages.entries()) {
     const canvas = await html2canvas(page, {
       scale: 2, backgroundColor: '#ffffff', logging: false, useCORS: true,
@@ -45,8 +49,10 @@ export async function downloadWeightSheetPdf(root, sheetNo) {
     const width = canvas.width * scale;
     const height = canvas.height * scale;
     if (index) pdf.addPage();
-    pdf.addImage(canvas.toDataURL('image/png'), 'PNG', (210 - width) / 2, 8, width, height, undefined, 'FAST');
+    const x = (210 - width) / 2;
+    pdf.addImage(canvas.toDataURL('image/png'), 'PNG', x, 8, width, height, undefined, 'FAST');
+    addWeightSheetTextLayer(pdf, page, x, 8, width, height);
   }
-  const name = String(sheetNo || 'weight-sheet').replace(/[^a-zA-Z0-9_-]/g, '_');
+  const name = String(sheet.sheetNo || 'weight-sheet').replace(/[^a-zA-Z0-9_-]/g, '_');
   pdf.save(name + '.pdf');
 }

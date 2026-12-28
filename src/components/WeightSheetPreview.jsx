@@ -60,12 +60,12 @@ const WeightSheetPreview = ({
       style={{ '--row-h': `${rowMm}mm`, '--cell-font': `${fontPt}pt` }}
     >
       <div className={styles.sheetBox}>
-        <div className={styles.title}>Shipment Weight &amp; Dimensions</div>
+        <div className={styles.title} data-weight-pdf-text>Shipment Weight &amp; Dimensions</div>
 
         <div className={styles.meta}>
-          <span className={styles.metaLocation}>Location - {location.trim()}</span>
-          <span className={styles.metaBoxes}>No. of Boxes - {boxCount}</span>
-          <span className={styles.metaDate}>Date - {formatSheetDate(date)}</span>
+          <span className={styles.metaLocation} data-weight-pdf-text>Location - {location.trim()}</span>
+          <span className={styles.metaBoxes} data-weight-pdf-text>No. of Boxes - {boxCount}</span>
+          <span className={styles.metaDate} data-weight-pdf-text>Date - {formatSheetDate(date)}</span>
         </div>
 
         <table className={styles.table}>

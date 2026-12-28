@@ -29,7 +29,7 @@ export default function ViewWeightSheets() {
       const pages = weightSheetPdfPages(sheet);
       flushSync(() => setPdfPages(pages));
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      await downloadWeightSheetPdf(pdfRoot.current, sheet.sheetNo);
+      await downloadWeightSheetPdf(pdfRoot.current, sheet);
     } catch (error) {
       setPdfError(error.message || 'Unable to download the PDF.');
     } finally {

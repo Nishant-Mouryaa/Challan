@@ -1,4 +1,5 @@
 import { parseWeightPdfPage } from './weightMis.mjs';
+import { decodeWeightSheetPdfData } from './weightSheetPdfData.mjs';
 
 // Text PDFs use their embedded text. Scanned pages are rendered for OCR.
 export async function readWeightMisPdf(file, onProgress = () => {}) {
@@ -10,6 +11,11 @@ export async function readWeightMisPdf(file, onProgress = () => {}) {
   try {
     const pdf = await task.promise;
     if (pdf.numPages > 100) throw new Error('Upload up to 100 pages at a time.');
+    // Saved-sheet downloads contain the original structured data, including
+    // all boxes across pages. Older PDFs continue through text extraction/OCR.
+    const metadata = await pdf.getMetadata().catch(() => null);
+    const embedded = decodeWeightSheetPdfData(metadata?.info?.Keywords);
+    if (embedded) return [{ ...embedded, source: file.name, page: 1 }];
     const sheets = [];
     for (let n = 1; n <= pdf.numPages; n++) {
       onProgress('Reading page ' + n + ' of ' + pdf.numPages);
@@ -26,8 +32,9 @@ export async function readWeightMisPdf(file, onProgress = () => {}) {
         if (!ocr) {
           const { createWorker } = await import('tesseract.js');
           ocr = await createWorker('eng');
+          await ocr.setParameters({ tessedit_pageseg_mode: '11' });
         }
-        const scale = Math.min(2.5, 3000 / Math.max(viewport.width, viewport.height));
+        const scale = Math.min(3.5, 4000 / Math.max(viewport.width, viewport.height));
         const large = page.getViewport({ scale });
         const canvas = document.createElement('canvas');
         canvas.width = Math.ceil(large.width);

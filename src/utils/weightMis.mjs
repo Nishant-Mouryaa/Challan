@@ -56,17 +56,22 @@ export function parseWeightPdfPage(items, pageWidth) {
   const date = dateIso(/\bdate\s*[-:]?\s*([\d./-]+)/i.exec(all)?.[1]);
   const count = /\b(?:no\.?\s*of\s*boxes|boxes)\s*[-:]?\s*(\d+)/i.exec(all)?.[1];
   const tracking = /\btrack(?:ing|ign)\s*(?:no\.?|number)?\s*[-:#]?\s*([A-Z0-9-]+)/i.exec(all)?.[1] || '';
-  const headerIndex = lines.findIndex((l) => /actual\s*weight/i.test(l.text) && /\bL\s*\(?cm/i.test(l.text) && /\bH\s*\(?cm/i.test(l.text));
+  // Headers can wrap over several lines in rendered or scanned sheets.
+  const headerIndex = lines.findIndex((l) => /\bactual\b/i.test(l.text) && !/\btotal\b/i.test(l.text));
   const rows = [];
   if (headerIndex >= 0) {
-    const groups = lines[headerIndex].groups;
-    const patterns = [/^sr\b|^s\.?\s*no/i, /actual\s*weight/i, /^L\s*\(?cm/i, /^W\s*\(?cm/i, /^H\s*\(?cm/i];
+    const headerY = lines[headerIndex].y;
+    const headerLines = lines.filter((l) => Math.abs(l.y - headerY) <= pageWidth * 0.055 &&
+      /[a-z]/i.test(l.text) && !/\btotal\b/i.test(l.text));
+    const groups = headerLines.flatMap((l) => l.groups);
+    const patterns = [/^sr\b|^s\.?\s*no/i, /^actual\b/i, /^L(?:\s*\(?cm|$)/i, /^W(?:\s*\(?cm|$)/i, /^H(?:\s*\(?cm|$)/i];
     const centers = patterns.map((p) => {
       const g = groups.find((v) => p.test(v.text));
       return g ? (g.x + g.right) / 2 : null;
     });
     if (centers.every((c) => c !== null)) {
-      for (const line of lines.slice(headerIndex + 1)) {
+      const headerEnd = Math.max(...headerLines.map((l) => l.y));
+      for (const line of lines.filter((l) => l.y > headerEnd)) {
         if (/\btotal\b/i.test(line.text)) break;
         const cells = Array(5).fill('');
         for (const g of line.groups) {
@@ -78,6 +83,35 @@ export function parseWeightPdfPage(items, pageWidth) {
         if (/^\d+$/.test(cells[0]) && cells[1]) {
           rows.push({ serial: Number(cells[0]), actual: cells[1], l: cells[2], w: cells[3], h: cells[4], chargeable: '', notes: '' });
         }
+      }
+    }
+  }
+  // Older downloads are images of the preview. OCR may lose one of the
+  // wrapped column headings. Recover rows using the preview's fixed table
+  // layout when the normal heading-based parser cannot identify the columns.
+  if (!rows.length && /shipment\s+weight\s*&?\s*dimensions/i.test(all) && headerIndex >= 0) {
+    const headerY = lines[headerIndex].y;
+    const headerText = lines.filter((l) => Math.abs(l.y - headerY) < pageWidth * 0.06)
+      .map((l) => l.text).join(' ');
+    const columnCount = 5 + (/\bvol(?:\.|umetric|\b)/i.test(headerText) ? 1 : 0) +
+      (/\bchargeable\b/i.test(headerText) ? 1 : 0);
+    const left = pageWidth * 8 / 210;
+    const tableWidth = pageWidth * 194 / 210;
+    const step = tableWidth * 0.89 / (columnCount - 1);
+    const centers = [left + tableWidth * 0.055,
+      ...Array.from({ length: 4 }, (_, i) => left + tableWidth * 0.11 + step * (i + 0.5))];
+    for (const line of lines.filter((l) => l.y > headerY)) {
+      if (/\btotal\b/i.test(line.text)) break;
+      const cells = Array(5).fill('');
+      for (const g of line.groups) {
+        if (!/^\d+(?:\.\d+)?$/.test(g.text)) continue;
+        const x = (g.x + g.right) / 2;
+        const distances = centers.map((c) => Math.abs(c - x));
+        const index = distances.indexOf(Math.min(...distances));
+        if (distances[index] < step * 0.48) cells[index] = g.text;
+      }
+      if (/^\d+$/.test(cells[0]) && Number(cells[0]) > 0 && Number(cells[0]) <= 100 && cells[1]) {
+        rows.push({ serial: Number(cells[0]), actual: cells[1], l: cells[2], w: cells[3], h: cells[4], chargeable: '', notes: '' });
       }
     }
   }

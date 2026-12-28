@@ -46,6 +46,8 @@ export default function WeightMisPage() {
     for (const file of files) {
       try {
         const result = await readWeightMisPdf(file, (message) => setBusy(file.name + ' · ' + message));
+          const unread = result.filter((sheet) => !sheet.rows.length).map((sheet) => sheet.page);
+          if (unread.length) errors.push(file.name + ': No box rows detected on page(s) ' + unread.join(', ') + '. Enter them manually or download the saved sheet again.');
         imported.push(...result.map((sheet) => ({ ...sheet, rows: sheet.rows.length ? sheet.rows : [emptyBox()] })));
       } catch (e) { errors.push(file.name + ': ' + e.message); }
     }
