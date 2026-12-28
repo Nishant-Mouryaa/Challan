@@ -51,3 +51,13 @@ test('rejects invalid settings and missing actual weights', () => {
   assert.throws(() => validateWeightMisReport({ sheets: [{ ...sheet, divisor: 0 }] }));
   assert.throws(() => validateWeightMisReport({ sheets: [{ ...sheet, rows: [{ actual: '' }] }] }));
 });
+
+test('saves incomplete drafts and exports weights without optional location or date', () => {
+  const sheet = { location: '', date: '', divisor: 4750, minimum: 10, rate: 40,
+    rows: [{ actual: '', l: '', w: '', h: '' }] };
+  const draft = validateWeightMisReport({ sheets: [sheet] }, { draft: true });
+  assert.equal(draft.sheets[0].rows[0].actual, '');
+  assert.throws(() => validateWeightMisReport(draft, { allowMissingMetadata: true }), /actual weight/);
+  sheet.rows[0].actual = 5;
+  assert.equal(validateWeightMisReport({ sheets: [sheet] }, { allowMissingMetadata: true }).sheets[0].rows[0].actual, 5);
+});

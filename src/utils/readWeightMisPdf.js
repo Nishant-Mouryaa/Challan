@@ -5,7 +5,7 @@ import { decodeWeightSheetPdfData } from './weightSheetPdfData.mjs';
 export async function readWeightMisPdf(file, onProgress = () => {}) {
   if (file.size > 25 * 1024 * 1024) throw new Error('PDF must be 25 MB or smaller.');
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
+  pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs?v=' + encodeURIComponent(pdfjs.version);
   const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false });
   let ocr;
   try {

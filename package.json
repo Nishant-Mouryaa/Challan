@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "description": "easyOp — Operations, Simplified. Business operations and document management for teams.",
   "scripts": {
+    "predev": "node scripts/sync-pdf-worker.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/sync-pdf-worker.mjs",
     "build": "next build",
     "start": "next start",
     "export": "next export",

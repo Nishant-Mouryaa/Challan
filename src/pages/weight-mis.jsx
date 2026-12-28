@@ -25,12 +25,22 @@ export default function WeightMisPage() {
   const [saved, setSaved] = useState([]);
   const [busy, setBusy] = useState('');
   const [notice, setNotice] = useState('');
+  const [listError, setListError] = useState('');
+  const [listLoading, setListLoading] = useState(false);
 
   const refresh = async () => {
-    const result = await request('/api/weight-mis');
-    setSaved(result.reports || []);
+    setListLoading(true);
+    setListError('');
+    try {
+      const result = await request('/api/weight-mis');
+      setSaved(result.reports || []);
+    } catch (e) {
+      setListError(e.message);
+    } finally {
+      setListLoading(false);
+    }
   };
-  useEffect(() => { refresh().catch((e) => setNotice(e.message)); }, []);
+  useEffect(() => { refresh(); }, []);
 
   const updateSheet = (index, changes) => setSheets((list) => list.map((sheet, i) => i === index ? { ...sheet, ...changes } : sheet));
   const updateRow = (si, ri, key, value) => setSheets((list) => list.map((sheet, i) => i !== si ? sheet : {
@@ -46,8 +56,8 @@ export default function WeightMisPage() {
     for (const file of files) {
       try {
         const result = await readWeightMisPdf(file, (message) => setBusy(file.name + ' · ' + message));
-          const unread = result.filter((sheet) => !sheet.rows.length).map((sheet) => sheet.page);
-          if (unread.length) errors.push(file.name + ': No box rows detected on page(s) ' + unread.join(', ') + '. Enter them manually or download the saved sheet again.');
+        const unread = result.filter((sheet) => !sheet.rows.length).map((sheet) => sheet.page);
+        if (unread.length) errors.push(file.name + ': No box rows detected on page(s) ' + unread.join(', ') + '. Enter them manually or download the saved sheet again.');
         imported.push(...result.map((sheet) => ({ ...sheet, rows: sheet.rows.length ? sheet.rows : [emptyBox()] })));
       } catch (e) { errors.push(file.name + ': ' + e.message); }
     }
@@ -61,8 +71,8 @@ export default function WeightMisPage() {
   const exportExcel = async () => {
     setBusy('Preparing Excel');
     try {
-      const report = validateWeightMisReport({ title, sheets });
-      const mod = await import('exceljs');
+      const report = validateWeightMisReport({ title, sheets }, { allowMissingMetadata: true });
+      const mod = await import('exceljs/dist/exceljs.min.js');
       const book = buildWeightMisWorkbook(mod.default || mod, report.sheets);
       const buffer = await book.xlsx.writeBuffer();
       const url = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
@@ -79,7 +89,7 @@ export default function WeightMisPage() {
   const save = async () => {
     setBusy('Saving');
     try {
-      const report = validateWeightMisReport({ title, sheets });
+      const report = validateWeightMisReport({ title, sheets }, { draft: true });
       const result = await request('/api/weight-mis' + (id ? '?id=' + id : ''), {
         method: id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(report),
       });
@@ -117,6 +127,18 @@ export default function WeightMisPage() {
     <Head><title>Weight MIS — easyOp</title></Head>
     <div className={s.page}>
       <header><h1>Weight MIS</h1><p>Turn shipment weight sheets into client Excel reports.</p></header>
+      <section className={s.card}>
+        <div className={s.heading}>
+          <h2>Saved reports</h2>
+          <button disabled={listLoading || Boolean(busy)} onClick={refresh}>{listLoading ? 'Refreshing…' : 'Refresh list'}</button>
+        </div>
+        {listError && <p role="alert" className={s.warning}>{listError}</p>}
+        {!listLoading && !listError && !saved.length && <p>No saved reports yet.</p>}
+        {saved.map((r) => <div className={s.saved} key={r.id}><span>{r.title}{r.updated_at ? ' · ' + new Date(r.updated_at).toLocaleDateString() : ''}</span>
+          <button disabled={Boolean(busy)} onClick={() => load(r.id)}>Open</button>
+          <button disabled={Boolean(busy)} onClick={() => removeSaved(r.id)}>Delete</button>
+        </div>)}
+      </section>
       <section className={s.card}>
         <div className={s.actions}>
           <label className={s.field}>Report name<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={160} /></label>
@@ -165,18 +187,11 @@ export default function WeightMisPage() {
           </div>
         </section>;
       })}
-      {sheets.length > 0 && <div className={s.actions}>
+      {sheets.length > 0 && <div className={s.card}><div className={s.actions}>
         <button className={s.primary} disabled={Boolean(busy)} onClick={exportExcel}>Download Excel</button>
         <button disabled={Boolean(busy)} onClick={save}>{id ? 'Update saved report' : 'Save report'}</button>
-      </div>}
-      <section className={s.card}>
-        <h2>Saved reports</h2>
-        {!saved.length && <p>No saved reports yet.</p>}
-        {saved.map((r) => <div className={s.saved} key={r.id}><span>{r.title}</span>
-          <button disabled={Boolean(busy)} onClick={() => load(r.id)}>Open</button>
-          <button disabled={Boolean(busy)} onClick={() => removeSaved(r.id)}>Delete</button>
-        </div>)}
-      </section>
+      </div><p role="status">{busy || notice}</p>
+      <p>Save an incomplete draft at any time. Excel requires an actual weight for every box.</p></div>}
     </div>
   </MainLayout>;
 }

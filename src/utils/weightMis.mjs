@@ -127,7 +127,7 @@ export function weightMisTotals(sheet) {
   }), { actual: 0, volume: 0, chargeable: 0, cost: 0 });
 }
 
-export function validateWeightMisReport(input) {
+export function validateWeightMisReport(input, { draft = false, allowMissingMetadata = false } = {}) {
   const cleanText = (v, max) => String(v ?? '').trim().slice(0, max);
   const validNumber = (v, positive = false) => v !== '' && v != null &&
     Number.isFinite(Number(v)) && Number(v) >= (positive ? 0.000001 : 0) && Number(v) <= 1000000;
@@ -135,11 +135,13 @@ export function validateWeightMisReport(input) {
     throw new Error('Provide between 1 and 100 shipment sheets.');
   }
   let total = 0;
-  const sheets = input.sheets.map((s) => {
-    if (!s || !cleanText(s.location, 200) || !/^\d{4}-\d{2}-\d{2}$/.test(s.date || '') ||
-      Number.isNaN(Date.parse(s.date + 'T00:00:00Z')) ||
-      new Date(s.date + 'T00:00:00Z').toISOString().slice(0, 10) !== s.date) {
-      throw new Error('Each sheet needs a location and valid date.');
+  const sheets = input.sheets.map((s, sheetIndex) => {
+    const optional = draft || allowMissingMetadata;
+    const validDate = /^\d{4}-\d{2}-\d{2}$/.test(s?.date || '') &&
+      Number.isFinite(Date.parse(s.date + 'T00:00:00Z')) &&
+      new Date(s.date + 'T00:00:00Z').toISOString().slice(0, 10) === s.date;
+    if (!s || (!optional && !cleanText(s.location, 200)) || ((!optional || s.date) && !validDate)) {
+      throw new Error('Sheet ' + (sheetIndex + 1) + ' needs a location and valid date.');
     }
     if (!validNumber(s.divisor, true) || !validNumber(s.minimum) || !validNumber(s.rate)) {
       throw new Error('Check the divisor, minimum and rate.');
@@ -148,15 +150,16 @@ export function validateWeightMisReport(input) {
       throw new Error('Check the number of box rows.');
     }
     const rows = s.rows.map((r, i) => {
-      if (!r || !validNumber(r.actual, true)) throw new Error('Enter a positive actual weight for box ' + (i + 1) + '.');
+      if (!r || (!validNumber(r.actual, true) && !(draft && (r.actual === '' || r.actual == null))))
+        throw new Error('Enter a positive actual weight for sheet ' + (sheetIndex + 1) + ', box ' + (i + 1) + '.');
       for (const key of ['l', 'w', 'h', 'chargeable']) {
         if (r[key] !== '' && r[key] != null && !validNumber(r[key], true)) throw new Error('Check ' + key + ' for box ' + (i + 1) + '.');
       }
-      return { serial: i + 1, actual: Number(r.actual), l: r.l === '' || r.l == null ? '' : Number(r.l),
+      return { serial: i + 1, actual: r.actual === '' || r.actual == null ? '' : Number(r.actual), l: r.l === '' || r.l == null ? '' : Number(r.l),
         w: r.w === '' || r.w == null ? '' : Number(r.w), h: r.h === '' || r.h == null ? '' : Number(r.h),
         chargeable: r.chargeable === '' || r.chargeable == null ? '' : Number(r.chargeable), notes: cleanText(r.notes, 300) };
     });
-    return { location: cleanText(s.location, 200), date: s.date, client: cleanText(s.client, 120),
+    return { location: cleanText(s.location, 200), date: s.date || '', client: cleanText(s.client, 120),
       tracking: cleanText(s.tracking, 80), divisor: Number(s.divisor), minimum: Number(s.minimum),
       rate: Number(s.rate), rows, source: cleanText(s.source, 200), page: Number(s.page) || 1 };
   });

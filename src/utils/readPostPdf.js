@@ -1,8 +1,8 @@
 import { parsePostPdf } from './postPdf.mjs';
 
 export async function readPostPdf(file) {
-  const { getDocument, GlobalWorkerOptions } = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
+  const { getDocument, GlobalWorkerOptions, version } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs?v=' + encodeURIComponent(version);
   const task = getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
   try {
     const pdf = await task.promise;
