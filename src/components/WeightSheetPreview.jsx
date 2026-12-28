@@ -29,17 +29,21 @@ const WeightSheetPreview = ({
   minCharge,
   ratePerKg,
   forPrint = false,
+  rowOffset = 0,
+  totalsRows = rows,
+  showTotals = true,
+  layoutBoxCount = boxCount,
 }) => {
   const filled = mode === 'enter';
   // Row height and text size shrink with the box count so the whole sheet fits one A4 page.
-  const { rowMm, fontPt } = fitRowMetrics(boxCount, mode);
+  const { rowMm, fontPt } = fitRowMetrics(layoutBoxCount, mode);
   const columns = 5 + (showVol ? 1 : 0) + (showCharge ? 1 : 0);
   // The total sits in the last column; if Chargeable is hidden it spans two so it stays readable.
   const valueSpan = showCharge ? 1 : 2;
   const labelSpan = columns - valueSpan;
 
   const computed = rows.map((row) => computeRow(row, minCharge));
-  const totals = sheetTotals(computed);
+  const totals = sheetTotals(totalsRows.map((row) => computeRow(row, minCharge)));
   const totalValue = showCharge ? totals.chargeable : totals.actual;
   const rate = toNumber(ratePerKg);
   const totalCost =
@@ -81,7 +85,7 @@ const WeightSheetPreview = ({
               const result = computed[index];
               return (
                 <tr key={index} className={filled ? styles.rowFilled : styles.rowPen}>
-                  <td>{index + 1}</td>
+                  <td>{rowOffset + index + 1}</td>
                   <td>{filled ? formatPlain(row.actual) : ''}</td>
                   <td>{filled ? formatPlain(row.l) : ''}</td>
                   <td>{filled ? formatPlain(row.w) : ''}</td>
@@ -98,6 +102,7 @@ const WeightSheetPreview = ({
               );
             })}
 
+            {showTotals && <>
             <tr className={filled ? styles.rowFilled : styles.rowPen}>
               <td colSpan={labelSpan} className={styles.footLabel}>{totalLabel}</td>
               <td colSpan={valueSpan} className={styles.footValue}>
@@ -112,6 +117,7 @@ const WeightSheetPreview = ({
               <td colSpan={labelSpan} className={styles.footLabel}>Total cost -</td>
               <td colSpan={valueSpan} className={styles.footValue}>{totalCost}</td>
             </tr>
+            </>}
           </tbody>
         </table>
       </div>

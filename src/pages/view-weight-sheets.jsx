@@ -1,11 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 
 import MainLayout from '../components/Layout/MainLayout';
+import WeightSheetPreview from '../components/WeightSheetPreview';
 import { authenticatedFetch } from '../lib/supabaseClient';
 import { formatSheetDate } from '../utils/weightSheet';
+import { downloadWeightSheetPdf, weightSheetPdfPages } from '../utils/weightSheetPdf';
 import s from '../styles/challanWorkspace.module.css';
 
 export default function ViewWeightSheets() {
@@ -14,6 +17,26 @@ export default function ViewWeightSheets() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const [pdfPages, setPdfPages] = useState([]);
+  const [downloadingId, setDownloadingId] = useState('');
+  const [pdfError, setPdfError] = useState('');
+  const pdfRoot = useRef(null);
+
+  const handleDownloadPdf = async (sheet) => {
+    setPdfError('');
+    setDownloadingId(sheet.id);
+    try {
+      const pages = weightSheetPdfPages(sheet);
+      flushSync(() => setPdfPages(pages));
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await downloadWeightSheetPdf(pdfRoot.current, sheet.sheetNo);
+    } catch (error) {
+      setPdfError(error.message || 'Unable to download the PDF.');
+    } finally {
+      setPdfPages([]);
+      setDownloadingId('');
+    }
+  };
 
   const fetchSheets = async () => {
     setLoadError('');
@@ -85,7 +108,7 @@ export default function ViewWeightSheets() {
             <div>
               <div className={s.eyebrow}>SHIPPING TOOLS</div>
               <h1>Saved weight sheets</h1>
-              <p>Reopen, edit and reprint weight &amp; dimensions sheets you have saved.</p>
+              <p>Reopen, edit or download saved weight &amp; dimensions sheets.</p>
             </div>
 
             <div className={s.listActions}>
@@ -108,6 +131,7 @@ export default function ViewWeightSheets() {
               {loadError}
             </div>
           )}
+          {pdfError && <div className={s.errorAlert} role="alert">{pdfError}</div>}
 
           <section className={s.listCard} aria-labelledby="sheet-library-heading">
             <div className={s.libraryHeader}>
@@ -200,6 +224,15 @@ export default function ViewWeightSheets() {
                             </button>
                             <button
                               type="button"
+                              className={s.actionButton}
+                              onClick={() => handleDownloadPdf(sheet)}
+                              disabled={Boolean(downloadingId)}
+                              aria-label={`Download PDF for sheet ${sheet.sheetNo || ''}`}
+                            >
+                              {downloadingId === sheet.id ? 'Downloading…' : 'Download PDF'}
+                            </button>
+                            <button
+                              type="button"
                               className={`${s.actionButton} ${s.deleteButton}`}
                               onClick={() => handleDelete(sheet)}
                               aria-label={`Delete sheet ${sheet.sheetNo || ''}`}
@@ -218,6 +251,15 @@ export default function ViewWeightSheets() {
           </section>
         </main>
       </MainLayout>
+      {pdfPages.length > 0 && (
+        <div ref={pdfRoot} aria-hidden="true" style={{ position: 'fixed', left: '-10000px', top: 0, width: '194mm', pointerEvents: 'none', background: '#fff' }}>
+          {pdfPages.map((page, index) => (
+            <div key={index} data-weight-pdf-page style={{ width: '194mm', background: '#fff' }}>
+              <WeightSheetPreview {...page} forPrint />
+            </div>
+          ))}
+        </div>
+      )}
     </>
   );
 }
