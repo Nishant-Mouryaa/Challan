@@ -80,6 +80,11 @@ const navGroups = [
     label: 'Shipment tools',
     items: [
       {
+        label: 'Address labels',
+        icon: 'receipt',
+        href: '/address-labels',
+      },
+      {
         label: 'Weight & dimensions',
         icon: 'package',
         href: '/weight-sheet',
