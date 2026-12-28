@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import Head from 'next/head';
 import MainLayout from '../components/Layout/MainLayout';
 import { createAddressLabel } from '../utils/addressLabel.mjs';
+import { buildTsplJob, drawLabel, packBitmap, DOTS_WIDTH, DOTS_HEIGHT } from '../utils/tsplLabel.mjs';
+import { canPrintDirect, forgetPrinter, getPrinterPort, sendToPrinter } from '../utils/bluetoothPrinter.mjs';
 import s from '../styles/addressLabels.module.css';
 
 const initial = { name: '', company: '', address: '', city: '', state: '', pin: '', phone: '', sender: '', tracking: '' };
@@ -40,6 +42,25 @@ export default function AddressLabels() {
     } catch (e) { if (e.name !== 'AbortError') setNotice(e.message); }
     finally { setBusy(false); }
   };
+  const print = async () => {
+    setBusy(true); setNotice('');
+    try {
+      if ((!label.name.trim() && !label.company.trim()) || !label.address.trim() || !label.city.trim())
+        throw new Error('Enter a receiver or company, street address and city.');
+      if (!canPrintDirect()) throw new Error('Direct printing needs an up-to-date Chrome on Android or a computer.');
+      const canvas = document.createElement('canvas');
+      canvas.width = DOTS_WIDTH; canvas.height = DOTS_HEIGHT;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      drawLabel(ctx, label);
+      const bitmap = packBitmap(ctx.getImageData(0, 0, DOTS_WIDTH, DOTS_HEIGHT).data, DOTS_WIDTH, DOTS_HEIGHT);
+      const port = await getPrinterPort();
+      setNotice('Sending to printer…');
+      await sendToPrinter(port, buildTsplJob(bitmap));
+      setNotice('Label sent to printer.');
+    } catch (e) {
+      setNotice(e.name === 'NotFoundError' ? 'No printer selected. Pair it in Bluetooth settings first.' : e.message);
+    } finally { setBusy(false); }
+  };
   const store = (items) => {
     try { localStorage.setItem('easyop-address-labels', JSON.stringify(items)); setSaved(items); }
     catch { setNotice('Unable to save addresses on this device.'); }
@@ -54,10 +75,15 @@ export default function AddressLabels() {
             : <input value={label[key]} onChange={(e) => setLabel({ ...label, [key]: e.target.value })} />}
         </label>)}</div>
         <div className={s.actions}>
+          <button disabled={busy} onClick={print}>Print to TVS (Bluetooth)</button>
           <button disabled={busy} onClick={() => run('preview')}>Preview PDF</button>
           <button disabled={busy} onClick={() => run('share')}>Share PDF</button>
           <button disabled={busy} onClick={() => run('download')}>Download PDF</button>
           <button disabled={!loaded || !label.address.trim()} onClick={() => store([...saved, { ...label }])}>Save address on this device</button>
+          <button disabled={busy} onClick={async () => {
+            if (!canPrintDirect()) return;
+            await forgetPrinter(); setNotice('Printer cleared. Tap Print to choose again.');
+          }}>Change printer</button>
           <button onClick={() => { setLabel({ ...initial, sender: label.sender }); setPreview(''); }}>Clear receiver</button>
         </div>
         <p role="status">{notice}</p>
@@ -74,8 +100,8 @@ export default function AddressLabels() {
       {preview && <section className={s.card}><h2>Label preview</h2><p>Preview reflects the last generated PDF.</p>
         <iframe title="Address label PDF preview" src={preview} className={s.preview} /></section>}
       <section className={s.card}><h2>Printing on Android</h2>
-        <p>Pair the printer in Android settings. Share or download the PDF and open it in a printing app that supports your TVS printer. Select 76.2 × 101.6 mm, portrait, actual size and no additional margins where available.</p>
-        <p>The DTDC app may only accept its own shipment labels. Printing requires a compatible PDF printing app or TVS integration.</p>
+        <p>Turn on the TVS MLP 360 and pair it in Android Bluetooth settings. Open this page in Chrome, tap Print to TVS and select the printer.</p>
+        <p>If direct printing is unavailable, share or download the PDF and print it from an app that supports your printer.</p>
       </section>
       <section className={s.card}><h2>Addresses saved on this device</h2>
         {!saved.length && <p>No saved addresses.</p>}
