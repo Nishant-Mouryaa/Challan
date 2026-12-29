@@ -50,11 +50,13 @@ const transactionLabels = {
   credit_note: 'Credit note',
   debit_note: 'Debit note',
   vendor_bill: 'Vendor bill',
+  tds: 'TDS',
+  opening_balance: 'Opening balance',
   invoice: 'Invoice',
 };
 
 function entryEffect(entry) {
-  if (entry.transactionType === 'payment' || entry.transactionType === 'credit_note') {
+  if (['payment', 'credit_note', 'tds'].includes(entry.transactionType)) {
     return -Number(entry.amount);
   }
   return Number(entry.amount);
