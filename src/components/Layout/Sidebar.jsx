@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 
@@ -188,6 +188,24 @@ const Sidebar = ({
 }) => {
   const router = useRouter();
   const mobileCloseRef = useRef(null);
+  const searchRef = useRef(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [selectedResult, setSelectedResult] = useState(0);
+
+  const searchItems = useMemo(
+    () => navGroups.flatMap((group) =>
+      group.items.map((item) => ({ ...item, group: group.label || 'Main' }))
+    ),
+    []
+  );
+  const searchResults = useMemo(() => {
+    const query = searchQuery.toLowerCase().trim();
+    if (!query) return [];
+    return searchItems.filter((item) =>
+      `${item.label} ${item.group} ${item.href}`.toLowerCase().includes(query)
+    );
+  }, [searchItems, searchQuery]);
 
   const isActive = (item) =>
     (item.match || [item.href]).some((route) =>
@@ -224,6 +242,17 @@ const Sidebar = ({
       }
     };
   }, [isOpen, setIsOpen]);
+
+  useEffect(() => {
+    setSelectedResult(0);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    if (searchOpen && !isCollapsed) {
+      searchRef.current?.focus();
+      setSearchOpen(false);
+    }
+  }, [searchOpen, isCollapsed]);
 
   return (
     <>
@@ -307,6 +336,83 @@ const Sidebar = ({
           >
             <Icon name="x" size={18} />
           </button>
+        </div>
+
+        {isCollapsed && (
+          <button
+            type="button"
+            className={styles.collapsedSearchBtn}
+            aria-label="Search navigation"
+            title="Search navigation"
+            onClick={() => {
+              setIsCollapsed(false);
+              setSearchOpen(true);
+            }}
+          >
+            <Icon name="search" size={18} />
+          </button>
+        )}
+
+        <div className={styles.searchWrap}>
+          <div className={styles.searchField}>
+            <Icon name="search" size={16} />
+            <input
+              ref={searchRef}
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowDown' && searchResults.length) {
+                  event.preventDefault();
+                  setSelectedResult((current) => (current + 1) % searchResults.length);
+                } else if (event.key === 'ArrowUp' && searchResults.length) {
+                  event.preventDefault();
+                  setSelectedResult((current) => (current - 1 + searchResults.length) % searchResults.length);
+                } else if (event.key === 'Enter' && searchResults[selectedResult]) {
+                  event.preventDefault();
+                  router.push(searchResults[selectedResult].href);
+                  setSearchQuery('');
+                  setIsOpen(false);
+                } else if (event.key === 'Escape') {
+                  setSearchQuery('');
+                  event.currentTarget.blur();
+                }
+              }}
+              placeholder="Search sections..."
+              aria-label="Search sections"
+              aria-controls="sidebar-search-results"
+              aria-expanded={Boolean(searchQuery)}
+            />
+            {searchQuery && (
+              <button type="button" aria-label="Clear search" onClick={() => setSearchQuery('')}>
+                <Icon name="x" size={14} />
+              </button>
+            )}
+          </div>
+          {searchQuery && (
+            <div id="sidebar-search-results" className={styles.searchPanel} role="listbox">
+              {searchResults.length ? searchResults.map((item, index) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  role="option"
+                  aria-selected={selectedResult === index}
+                  className={`${styles.searchResult} ${selectedResult === index ? styles.searchResultSelected : ''}`}
+                  onMouseEnter={() => setSelectedResult(index)}
+                  onClick={() => {
+                    setSearchQuery('');
+                    setIsOpen(false);
+                  }}
+                >
+                  <Icon name={item.icon} size={16} />
+                  <span>
+                    <strong>{item.label}</strong>
+                    <small>{item.group}</small>
+                  </span>
+                </Link>
+              )) : <p className={styles.searchEmpty}>No sections found.</p>}
+            </div>
+          )}
         </div>
 
         <nav
