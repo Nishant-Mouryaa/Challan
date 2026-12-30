@@ -235,8 +235,9 @@ const QuotationDocument = forwardRef(function QuotationDocument(
   const blocks = useMemo(() => buildBlocks(data), [data]);
   const probeRef = useRef(null);
   const measureRef = useRef(null);
-  const [pages, setPages] = useState([]);
+  const [pagination, setPagination] = useState({ blocks: null, pages: [] });
   const [fontTick, setFontTick] = useState(0);
+  const pages = pagination.blocks === blocks ? pagination.pages : [];
 
   useEffect(() => {
     let active = true;
@@ -267,8 +268,10 @@ const QuotationDocument = forwardRef(function QuotationDocument(
     );
 
     const next = packPages(blocks, heights, available);
-    setPages((previous) =>
-      JSON.stringify(previous) === JSON.stringify(next) ? previous : next
+    setPagination((previous) =>
+      previous.blocks === blocks && JSON.stringify(previous.pages) === JSON.stringify(next)
+        ? previous
+        : { blocks, pages: next }
     );
   }, [blocks, fontTick]);
 
