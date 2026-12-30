@@ -3,6 +3,7 @@ import { amountToWords } from '../utils/amountInWords';
 import { CURRENCIES, currencyName, round2 } from '../data/currencies';
 import { authenticatedFetch } from '../lib/supabaseClient';
 import { buildInitialInvoice, EMPTY_ITEM } from '../data/internationalInvoicePresets';
+import { applyShippingAddressDefaults, setManualShippingField } from '../utils/invoiceShippingDefaults.mjs';
 import {
   DEFAULT_VOL_DIVISOR,
   MAX_BOXES,
@@ -95,17 +96,21 @@ export const useInternationalInvoice = (initialData = null) => {
   }, []);
 
   const updateConsignorDetails = useCallback((updates) => {
-    setInvoiceData((prev) => ({
+    setInvoiceData((prev) => applyShippingAddressDefaults({
       ...prev,
       consignorDetails: { ...prev.consignorDetails, ...updates },
     }));
   }, []);
 
   const updateConsigneeDetails = useCallback((updates) => {
-    setInvoiceData((prev) => ({
+    setInvoiceData((prev) => applyShippingAddressDefaults({
       ...prev,
       consigneeDetails: { ...prev.consigneeDetails, ...updates },
     }));
+  }, []);
+
+  const updateShippingField = useCallback((key, value) => {
+    setInvoiceData((prev) => setManualShippingField(prev, key, value));
   }, []);
 
   /** Pick a mode: fills sensible defaults without overwriting what was typed. */
@@ -241,6 +246,7 @@ export const useInternationalInvoice = (initialData = null) => {
     updateInvoiceData,
     updateConsignorDetails,
     updateConsigneeDetails,
+    updateShippingField,
     applyMode,
     updateModeDetails,
     addBox,

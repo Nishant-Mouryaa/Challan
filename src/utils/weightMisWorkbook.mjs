@@ -33,8 +33,12 @@ export function buildWeightMisWorkbook(ExcelJS, sheets) {
       const val = (v) => v === '' || v == null ? null : Number(v);
       ws.getRow(r).values = [
         i + 1, val(row.actual), val(row.l), val(row.w), val(row.h),
-        { formula: 'IF(COUNT(C' + r + ':E' + r + ')=3,C' + r + '*D' + r + '*E' + r + '/$B$3,"")', result: calc.volume ?? '' },
-        val(row.chargeable) ?? { formula: 'MAX(B' + r + ',F' + r + ',$E$3)', result: calc.chargeable ?? '' },
+        { formula: 'IF(COUNT(C' + r + ':E' + r + ')=3,' + (sheet.roundChargeable
+          ? 'ROUND(C' + r + '*D' + r + '*E' + r + '/$B$3,2)'
+          : 'C' + r + '*D' + r + '*E' + r + '/$B$3') + ',"")', result: calc.volume ?? '' },
+        val(row.chargeable) ?? { formula: sheet.roundChargeable
+          ? 'ROUNDUP(MAX(B' + r + ',F' + r + ',$E$3),0)'
+          : 'MAX(B' + r + ',F' + r + ',$E$3)', result: calc.chargeable ?? '' },
         { formula: '$H$3', result: calc.rate ?? '' },
         { formula: 'G' + r + '*H' + r, result: calc.cost ?? '' },
         [row.notes, calc.volume === null ? 'Dimensions incomplete; volume excluded' : ''].filter(Boolean).join(' | '),

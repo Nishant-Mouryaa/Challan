@@ -60,7 +60,7 @@ export default function ViewWeightSheets() {
 
   const normalizedSearch = searchTerm.trim().toLowerCase();
   const filteredSheets = sheets.filter((sheet) => {
-    const searchable = [sheet.sheetNo, sheet.location, formatSheetDate(sheet.date)]
+    const searchable = [sheet.sheetNo, sheet.clientName, sheet.location, formatSheetDate(sheet.date)]
       .filter(Boolean)
       .join(' ')
       .toLowerCase();
@@ -137,7 +137,7 @@ export default function ViewWeightSheets() {
             <div className={s.libraryHeader}>
               <div>
                 <h2 id="sheet-library-heading">Sheet library</h2>
-                <p>Search by sheet number, location or date.</p>
+                <p>Search by sheet number, client, location or date.</p>
               </div>
               <span className={s.countBadge}>{filteredSheets.length} results</span>
             </div>
@@ -189,6 +189,7 @@ export default function ViewWeightSheets() {
                   <thead>
                     <tr>
                       <th scope="col">Sheet</th>
+                      <th scope="col">Client</th>
                       <th scope="col">Location</th>
                       <th scope="col">Boxes</th>
                       <th scope="col">Type</th>
@@ -208,6 +209,7 @@ export default function ViewWeightSheets() {
                           </button>
                           <span className={s.subtext}>{formatSheetDate(sheet.date)}</span>
                         </td>
+                        <td data-label="Client">{sheet.clientName || 'Unassigned'}</td>
                         <td data-label="Location">{sheet.location || '—'}</td>
                         <td data-label="Boxes">{sheet.boxCount ?? '—'}</td>
                         <td data-label="Type">{sheet.mode === 'pen' ? 'Blank, fill by pen' : 'Entered in system'}</td>

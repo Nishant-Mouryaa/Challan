@@ -8,9 +8,12 @@ export function calculateWeightMis(row, settings) {
   const divisor = number(settings.divisor);
   const minimum = number(settings.minimum);
   const rate = number(settings.rate);
-  const volume = dimensions.every((n) => n !== null) && divisor > 0
+  const rawVolume = dimensions.every((n) => n !== null) && divisor > 0
     ? dimensions.reduce((a, b) => a * b, 1) / divisor : null;
-  const base = actual === null ? null : Math.max(actual, volume ?? 0, minimum ?? 0);
+  const volume = settings.roundChargeable && rawVolume !== null
+    ? Math.round((rawVolume + Number.EPSILON) * 100) / 100 : rawVolume;
+  const rawBase = actual === null ? null : Math.max(actual, volume ?? 0, minimum ?? 0);
+  const base = rawBase === null ? null : settings.roundChargeable ? Math.ceil(rawBase) : rawBase;
   const override = number(row.chargeable);
   const chargeable = override ?? base;
   return { actual, volume, base, chargeable, rate, cost: chargeable === null || rate === null ? null : chargeable * rate };
@@ -161,7 +164,8 @@ export function validateWeightMisReport(input, { draft = false, allowMissingMeta
     });
     return { location: cleanText(s.location, 200), date: s.date || '', client: cleanText(s.client, 120),
       tracking: cleanText(s.tracking, 80), divisor: Number(s.divisor), minimum: Number(s.minimum),
-      rate: Number(s.rate), rows, source: cleanText(s.source, 200), page: Number(s.page) || 1 };
+      rate: Number(s.rate), rows, source: cleanText(s.source, 200), page: Number(s.page) || 1,
+      ...(s.roundChargeable === true ? { roundChargeable: true } : {}) };
   });
   return { title: cleanText(input.title, 160) || 'Weight MIS report', sheets };
 }

@@ -2,7 +2,7 @@ import { requireWorkspace } from './apiAuth';
 import { getSupabaseAdmin } from './supabaseAdmin';
 
 const recordFields = {
-  client: ['name', 'address', 'city', 'state', 'pin', 'contactNo', 'email', 'contactPerson'],
+  client: ['name', 'address', 'city', 'state', 'pin', 'contactNo', 'email', 'contactPerson', 'weightBillingCycleDay'],
   sender: [
     'company',
     'careOf',
@@ -82,6 +82,11 @@ export function normalizeRecord(kind, body) {
     return { error: 'Contact person name is too long' };
   }
 
+  if (kind === 'client' && record.weightBillingCycleDay &&
+      !/^(?:[1-9]|[12]\d|3[01])$/.test(record.weightBillingCycleDay)) {
+    return { error: 'Weight billing cycle day must be between 1 and 31' };
+  }
+
   return { record };
 }
 
@@ -125,7 +130,7 @@ export async function handleBusinessRecords(req, res, kind) {
         .order('id');
 
       if (error) throw error;
-      return res.status(200).json(data.map(toRecord));
+      return res.status(200).json(data.filter((row) => kind !== 'client' || !row.payload?.weightSheetClient).map(toRecord));
     }
 
     const { record: payload, error: validationError } = normalizeRecord(kind, req.body);
@@ -142,7 +147,7 @@ export async function handleBusinessRecords(req, res, kind) {
 
       if (lookupError) throw lookupError;
 
-      const duplicate = existing.find((row) => isSameClient(row.payload, payload));
+      const duplicate = existing.find((row) => !row.payload?.weightSheetClient && isSameClient(row.payload, payload));
       if (duplicate) {
         return res.status(409).json({
           error: 'A saved client with the same name and PIN already exists.',
@@ -217,6 +222,9 @@ export async function handleBusinessRecordItem(req, res, kind) {
 
     const current = rows.find((row) => String(row.payload?.legacyId ?? row.id) === wanted);
     if (!current) return res.status(404).json({ error: `Saved ${kind} not found` });
+    if (kind === 'client' && current.payload?.weightSheetClient) {
+      return res.status(404).json({ error: 'Saved client not found' });
+    }
 
     if (req.method === 'DELETE') {
       const { error } = await supabase
@@ -243,6 +251,9 @@ export async function handleBusinessRecordItem(req, res, kind) {
       }
     }
 
+    if (kind === 'client' && !('weightBillingCycleDay' in payload) && current.payload?.weightBillingCycleDay) {
+      payload.weightBillingCycleDay = current.payload.weightBillingCycleDay;
+    }
     const nextPayload =
       current.payload?.legacyId !== undefined
         ? { ...payload, legacyId: current.payload.legacyId }

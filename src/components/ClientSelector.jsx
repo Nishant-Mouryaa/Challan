@@ -7,6 +7,7 @@ const ClientSelector = ({
   selectedClientId,
   onClientsLoaded = () => {},
   label = 'Select Receiver (or Add Custom)',
+  allowCustom = true,
   refreshKey = 0, // bump this number to reload the client list (e.g. after saving a new client)
 }) => {
   const [clients, setClients] = useState([]);
@@ -60,7 +61,7 @@ const ClientSelector = ({
       <label>{label}</label>
       {loadError && (
         <div className={styles.error} role="alert">
-          {loadError}. You can still fill in the receiver details manually below.
+          {loadError}. {allowCustom ? 'You can still fill in the receiver details manually below.' : 'Client selection is unavailable.'}
         </div>
       )}
       <select
@@ -76,7 +77,7 @@ const ClientSelector = ({
             {client.pin ? ` (${client.pin})` : ''}
           </option>
         ))}
-        <option value="custom">+ Add Custom Receiver</option>
+        {allowCustom && <option value="custom">+ Add Custom Receiver</option>}
       </select>
 
       {isCustom && (

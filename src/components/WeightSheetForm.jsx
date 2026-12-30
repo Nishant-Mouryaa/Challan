@@ -5,6 +5,7 @@ import workspace from '../styles/challanWorkspace.module.css';
 import styles from '../styles/weightSheet.module.css';
 import WeightSheetPreview from './WeightSheetPreview';
 import MobilePreview from './Layout/MobilePreview';
+import WeightSheetClientSelector from './WeightSheetClientSelector';
 import { authenticatedFetch } from '../lib/supabaseClient';
 import {
   DEFAULT_MIN_CHARGEABLE,
@@ -28,6 +29,8 @@ const LEGACY_DEFAULT_MIN_CHARGEABLE = 35;
 const WeightSheetForm = ({ initialData = null }) => {
   const [date, setDate] = useState(initialData?.date || '');
   const [location, setLocation] = useState(initialData?.location || '');
+  const [clientId, setClientId] = useState(initialData?.clientId || null);
+  const [clientName, setClientName] = useState(initialData?.clientName || '');
   const [boxesInput, setBoxesInput] = useState(String(initialData?.boxCount || 1));
   // 'enter' = type details here, 'pen' = blank sheet to fill by hand
   const [mode, setMode] = useState(initialData?.mode === 'pen' ? 'pen' : 'enter');
@@ -114,6 +117,10 @@ const WeightSheetForm = ({ initialData = null }) => {
   };
 
   const handleSave = async () => {
+    if (!savedId && !clientId) {
+      setNotice({ type: 'error', text: 'Select the client for this weight sheet before saving.' });
+      return;
+    }
     if (!location.trim()) {
       setNotice({ type: 'error', text: 'Enter a location or address before saving.' });
       return;
@@ -128,6 +135,8 @@ const WeightSheetForm = ({ initialData = null }) => {
       sheetNo: number,
       date,
       location: location.trim(),
+      clientId,
+      clientName,
       boxCount,
       mode,
       showVol,
@@ -171,6 +180,8 @@ const WeightSheetForm = ({ initialData = null }) => {
     setSheetNo('');
     setDate(todayIso());
     setLocation('');
+    setClientId(null);
+    setClientName('');
     setBoxesInput('1');
     setRows([]);
     setNotice({ type: '', text: '' });
@@ -263,6 +274,14 @@ const WeightSheetForm = ({ initialData = null }) => {
         <section className={styles.card} aria-labelledby="ws-details">
           <h2 id="ws-details" className={styles.cardTitle}>Sheet details</h2>
           <div className={styles.fields}>
+              <WeightSheetClientSelector
+              selectedClientId={clientId}
+                selectedClientName={clientName}
+              onSelect={(client) => {
+                setClientId(client?.id || null);
+                setClientName(client?.name || '');
+              }}
+            />
             <div className={styles.field}>
               <label htmlFor="ws-date">Date</label>
               <input id="ws-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />

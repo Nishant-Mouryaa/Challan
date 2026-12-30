@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import SenderSelector from './SenderSelector';
 import ClientSelector from './ClientSelector';
+import PreviousConsignorSelector from './PreviousConsignorSelector';
 import { authenticatedFetch } from '../lib/supabaseClient';
 import {
   INTERNATIONAL_EXPORTER_PROFILE_FIELDS,
@@ -23,6 +24,7 @@ const InternationalPartySelectors = ({
     useState(false);
   const [previousConsigneesError, setPreviousConsigneesError] = useState('');
   const [exporterProfileError, setExporterProfileError] = useState('');
+  const [previousConsignorId, setPreviousConsignorId] = useState('');
 
   useEffect(() => {
     if (!showSender || !invoiceData.senderId) return undefined;
@@ -124,6 +126,7 @@ const InternationalPartySelectors = ({
 
   const selectSender = (sender) => {
     if (!sender) return;
+    setPreviousConsignorId('');
 
     const changedSender =
       String(invoiceData.senderId || '') !== String(sender.id);
@@ -145,6 +148,15 @@ const InternationalPartySelectors = ({
       pin: sender.pin || '',
       phone: sender.contactNo || '',
       gstin: changedSender ? '' : consignor.gstin || '',
+    });
+  };
+
+  const selectPreviousConsignor = ({ id, details }) => {
+    setPreviousConsignorId(id);
+    updateInvoiceData({ senderId: null });
+    updateConsignorDetails({
+      ...details,
+      idType: details.idType || 'gstin',
     });
   };
 
@@ -185,7 +197,9 @@ const InternationalPartySelectors = ({
       {showSender && (
         <>
           <SenderSelector
+            key={previousConsignorId}
             senderId={invoiceData.senderId}
+            matchByDetails={!previousConsignorId}
             senderDetails={{
               company: consignor.company || '',
               address: consignor.address || '',
@@ -202,6 +216,10 @@ const InternationalPartySelectors = ({
               })
             }
             showDetails={false}
+          />
+          <PreviousConsignorSelector
+            selectedId={previousConsignorId}
+            onSelect={selectPreviousConsignor}
           />
           {exporterProfileError && (
             <div className={`${styles.alert} ${styles.errorAlert}`} role="alert">

@@ -5,6 +5,8 @@ import { authenticatedFetch } from '../lib/supabaseClient';
 import { readWeightMisPdf } from '../utils/readWeightMisPdf';
 import { calculateWeightMis, validateWeightMisReport, WEIGHT_MIS_DEFAULTS, weightMisTotals } from '../utils/weightMis.mjs';
 import { buildWeightMisWorkbook } from '../utils/weightMisWorkbook.mjs';
+import { billingPeriod } from '../utils/weightBillingPeriods.mjs';
+import { todayIso } from '../utils/weightSheet';
 import s from '../styles/weightMis.module.css';
 
 const emptyBox = () => ({ actual: '', l: '', w: '', h: '', chargeable: '', notes: '' });
@@ -27,6 +29,14 @@ export default function WeightMisPage() {
   const [notice, setNotice] = useState('');
   const [listError, setListError] = useState('');
   const [listLoading, setListLoading] = useState(false);
+  const [clients, setClients] = useState([]);
+  const [clientError, setClientError] = useState('');
+  const [clientId, setClientId] = useState('');
+  const [cycleDay, setCycleDay] = useState('');
+  const [month, setMonth] = useState('');
+  const selectedClient = clients.find((c) => String(c.id) === clientId);
+  let period = null;
+  try { period = billingPeriod(month, cycleDay); } catch { /* incomplete selection */ }
 
   const refresh = async () => {
     setListLoading(true);
@@ -40,7 +50,43 @@ export default function WeightMisPage() {
       setListLoading(false);
     }
   };
-  useEffect(() => { refresh(); }, []);
+  useEffect(() => {
+    refresh();
+    setMonth(todayIso().slice(0, 7));
+    request('/api/weight-sheet-clients').then(setClients).catch((e) => setClientError(e.message));
+  }, []);
+
+  const saveCycle = async () => {
+    if (!selectedClient || !period) return;
+    setBusy('Saving billing cycle');
+    try {
+      const { day } = await request('/api/weight-mis/source', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientId, day: cycleDay }),
+      });
+      setClients((list) => list.map((c) => String(c.id) === clientId ? { ...c, weightBillingCycleDay: String(day) } : c));
+      setNotice('Client billing cycle saved.');
+    } catch (e) { setNotice(e.message); }
+    setBusy('');
+  };
+
+  const generate = async () => {
+    if (!selectedClient || !period || String(selectedClient.weightBillingCycleDay) !== cycleDay) return;
+    if (sheets.length && !window.confirm('Replace the current working report with the selected billing period?')) return;
+    setBusy('Generating report');
+    try {
+      const result = await request('/api/weight-mis/source?clientId=' + encodeURIComponent(clientId) + '&month=' + month);
+      if (!result.sheets.length) {
+        setNotice('No saved weight sheets for this client and billing period.');
+      } else {
+        setId('');
+        setTitle(result.clientName + ' Weight MIS ' + result.period.start + ' to ' + result.period.end);
+        setSheets(result.sheets);
+        setNotice('Generated ' + result.sheets.length + ' shipment sheet(s). Review, save or download the report.');
+      }
+    } catch (e) { setNotice(e.message); }
+    setBusy('');
+  };
 
   const updateSheet = (index, changes) => setSheets((list) => list.map((sheet, i) => i === index ? { ...sheet, ...changes } : sheet));
   const updateRow = (si, ri, key, value) => setSheets((list) => list.map((sheet, i) => i !== si ? sheet : {
@@ -128,6 +174,36 @@ export default function WeightMisPage() {
     <div className={s.page}>
       <header><h1>Weight MIS</h1><p>Turn shipment weight sheets into client Excel reports.</p></header>
       <section className={s.card}>
+        <h2>Generate from saved weight sheets</h2>
+        <div className={s.fields}>
+          <label className={s.field}>Client
+            <select value={clientId} disabled={Boolean(busy)} onChange={(e) => {
+              const id = e.target.value;
+              setClientId(id);
+              setCycleDay(String(clients.find((c) => String(c.id) === id)?.weightBillingCycleDay || ''));
+            }}>
+              <option value="">Select a client</option>
+              {clients.map((c) => <option key={c.id} value={String(c.id)}>{c.name}</option>)}
+            </select>
+          </label>
+          <label className={s.field}>Billing cycle day
+            <input type="number" min="1" max="31" value={cycleDay} disabled={!selectedClient || Boolean(busy)}
+              onChange={(e) => setCycleDay(e.target.value)} />
+          </label>
+          <label className={s.field}>Period start month
+            <input type="month" value={month} disabled={Boolean(busy)} onChange={(e) => setMonth(e.target.value)} />
+          </label>
+        </div>
+        {clientError && <p role="alert" className={s.warning}>{clientError}</p>}
+        {period && <p>Period starts {period.start} and ends before {period.end}. The next cycle includes the end date.</p>}
+        <div className={s.actions}>
+          <button disabled={!selectedClient || !period || Boolean(busy)} onClick={saveCycle}>Save billing day</button>
+          <button className={s.primary} disabled={!selectedClient || !period || Boolean(busy) ||
+            String(selectedClient?.weightBillingCycleDay || '') !== cycleDay} onClick={generate}>Generate report</button>
+        </div>
+        <p>Save the client billing day before generating. Only sheets linked to this client are included.</p>
+      </section>
+      <section className={s.card}>
         <div className={s.heading}>
           <h2>Saved reports</h2>
           <button disabled={listLoading || Boolean(busy)} onClick={refresh}>{listLoading ? 'Refreshing…' : 'Refresh list'}</button>
@@ -156,7 +232,7 @@ export default function WeightMisPage() {
           <div className={s.heading}><h2>Shipment sheet {si + 1}</h2>
             <button disabled={Boolean(busy)} onClick={() => setSheets((v) => v.filter((_, i) => i !== si))}>Remove sheet</button>
           </div>
-          {sheet.source && <p>{sheet.source} · page {sheet.page}</p>}
+          {sheet.source && <p>{sheet.source}{!sheet.roundChargeable && ` · page ${sheet.page}`}</p>}
           <div className={s.fields}>
             {[['location', 'Location', 'text'], ['client', 'Client', 'text'], ['date', 'Date', 'date'], ['tracking', 'Tracking number', 'text'],
               ['divisor', 'Volumetric divisor', 'number'], ['minimum', 'Minimum chargeable (kg)', 'number'], ['rate', 'Rate (₹/kg)', 'number']].map(([key, label, type]) =>

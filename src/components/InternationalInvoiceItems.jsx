@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import s from '../styles/invoiceWorkspace.module.css';
 
 import { getMode } from '../data/invoiceModes';
-import HsnCodeLookup from './HsnCodeLookup';
+import InvoiceItemHsnField from './InvoiceItemHsnField';
 import InvoiceProductPicker from './InvoiceProductPicker';
 import { formatMoney } from '../data/currencies';
 
@@ -147,35 +147,7 @@ const InternationalInvoiceItems = ({
                     />
                   </div>
 
-                  <div className={s.hsnPanel}>
-                    <HsnCodeLookup
-                      itemIndex={index}
-                      disabled={disabled}
-                      onSelect={(match) =>
-                        onItemChange(index, {
-                          hsnCode: match.code,
-                          description: match.description,
-                        })
-                      }
-                    />
-
-                    <div className={s.field}>
-                      <label htmlFor={`${prefix}-hsn`}>
-                        HSN code
-                      </label>
-
-                      <input
-                        id={`${prefix}-hsn`}
-                        type="text"
-                        value={item.hsnCode || ''}
-                        onChange={(event) =>
-                          change('hsnCode', event.target.value)
-                        }
-                        placeholder="Enter or search above"
-                        disabled={disabled}
-                      />
-                    </div>
-                  </div>
+                  <InvoiceItemHsnField item={item} index={index} onItemChange={onItemChange} disabled={disabled} />
                 </div>
 
                 <div className={s.gridThree}>

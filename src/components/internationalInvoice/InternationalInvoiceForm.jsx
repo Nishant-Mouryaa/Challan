@@ -16,6 +16,7 @@ import ModeDetails from "../ModeDetails";
 
 
 import { useInternationalInvoice } from "../../hooks/useInternationalInvoice";
+import { SHIPPING_ADDRESS_FIELDS } from '../../utils/invoiceShippingDefaults.mjs';
 import { getMode } from "../../data/invoiceModes";
 import { authenticatedFetch } from "../../lib/supabaseClient";
 import { getInternationalInvoiceValidationError } from "../../lib/internationalInvoiceValidation";
@@ -33,6 +34,7 @@ const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
     updateInvoiceData,
     updateConsignorDetails,
     updateConsigneeDetails,
+    updateShippingField,
     addItem,
     removeItem,
     updateItem,
@@ -284,8 +286,13 @@ const InternationalInvoiceForm = ({ invoiceId = null, cloneFromId = null }) => {
     getInternationalInvoiceValidationError(invoiceData);
   const canPreview = !previewValidationError;
 
-  const updateRoot = (key) => (value) =>
-    updateInvoiceData({ [key]: value });
+  const updateRoot = (key) => (value) => {
+    if (Object.prototype.hasOwnProperty.call(SHIPPING_ADDRESS_FIELDS, key)) {
+      updateShippingField(key, value);
+    } else {
+      updateInvoiceData({ [key]: value });
+    }
+  };
 
   const updateSender = (key) => (value) =>
     updateConsignorDetails({ [key]: value });
