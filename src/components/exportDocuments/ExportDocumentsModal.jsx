@@ -5,10 +5,7 @@ import ui from "../../styles/documentCenter.module.css";
 import { EXTRA_DOCS } from "../extraDocs";
 import { getMode } from "../../data/invoiceModes";
 import { getCarrier, recommendedDocIds } from "../../data/carriers";
-import {
-  downloadTextPdf,
-  UnsupportedPdfTextError,
-} from "../../utils/textPdf";
+import { downloadSheetsPdf } from "../../utils/sheetsPdf";
 import { PRINT_CSS, LETTERHEAD_MARGINS, PLAIN_MARGINS, Icon } from "./printUi";
 import { CATEGORY_ORDER, DOCUMENTS, getInitialValues } from "./documentRegistry";
 
@@ -380,7 +377,7 @@ const ExportDocumentsModal = ({
             : `${documentsToDownload[0].file}-${safeInvoiceNumber}.pdf`
           : `Export-Documents-${safeInvoiceNumber}.pdf`;
 
-      await downloadTextPdf(
+      await downloadSheetsPdf(
         sections,
         filename,
         (current, total) => {
@@ -402,10 +399,7 @@ const ExportDocumentsModal = ({
 
       setNotice({
         type: 'error',
-        text:
-          error instanceof UnsupportedPdfTextError
-            ? error.message
-            : 'Could not generate the PDF. Please try again.',
+        text: 'Could not generate the PDF. Please try again.',
       });
     } finally {
       busyRef.current = false;
@@ -782,7 +776,7 @@ const ExportDocumentsModal = ({
                     downloadDocuments([activeId])
                   }
                   disabled={isBusy}
-                  title="Searchable text PDF. Use Print to preserve the visual layout."
+                  title="Download a PDF that matches the preview"
                 >
                   {busy === 'download' ? (
                     <span
