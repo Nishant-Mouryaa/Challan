@@ -38,7 +38,7 @@ export const DOC_LABELS = {
   self_decl: 'Shipper Self Declaration',
   indemnity: 'Indemnity Letter',
   packing: 'Packing List',
-  sli: 'DHL SLI',
+  sli: 'SLI',
   annexure: 'Annexure-A',
   scomet: 'Non-SCOMET Declaration',
   medicine_decl: 'Medicine Declaration',
@@ -55,7 +55,7 @@ export const MODES = {
     defaults: { shipmentNotes: COURIER_PURPOSES.standard.note },
     detailDefaults: { purpose: 'standard' },
     itemFields: [],
-    docs: ['self_decl', 'indemnity'],
+    docs: ['indemnity'],
   },
   commercial: {
     id: 'commercial',

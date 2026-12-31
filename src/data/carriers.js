@@ -23,7 +23,7 @@ export const CARRIERS = {
     displayName: 'FedEx Express Transportation and Supply Chain Services (India) Pvt. Ltd.',
     short: 'FEDEX',
     authorityDoc: 'fedex_authorization',
-    hasSli: false,
+    hasSli: true,
   },
   ups: {
     id: 'ups',
@@ -32,7 +32,7 @@ export const CARRIERS = {
     displayName: 'M/s. UPS Express Pvt Ltd',
     short: 'UPS',
     authorityDoc: 'export_authority',
-    hasSli: false,
+    hasSli: true,
   },
   aramex: {
     id: 'aramex',
@@ -41,7 +41,7 @@ export const CARRIERS = {
     displayName: 'Aramex India Pvt. Ltd.',
     short: 'ARAMEX',
     authorityDoc: 'export_authority',
-    hasSli: false,
+    hasSli: true,
   },
   dtdc: {
     id: 'dtdc',
@@ -50,7 +50,7 @@ export const CARRIERS = {
     displayName: 'DTDC Express Ltd.',
     short: 'DTDC',
     authorityDoc: 'export_authority',
-    hasSli: false,
+    hasSli: true,
   },
   other: {
     id: 'other',
@@ -59,7 +59,7 @@ export const CARRIERS = {
     displayName: '',
     short: 'COURIER',
     authorityDoc: 'export_authority',
-    hasSli: false,
+    hasSli: true,
   },
 };
 
@@ -84,7 +84,7 @@ export const recommendedDocIds = (inv = {}, modeDocs = []) => {
   modeDocs.forEach((id) => {
     // the self declaration text is about medicines only
     if (id === 'self_decl' && inv.mode !== 'medicine') return;
-    // the SLI is a DHL form
+    // SLI is available for every selected courier.
     if (id === 'sli' && !carrier.hasSli) return;
     ids.push(id);
   });

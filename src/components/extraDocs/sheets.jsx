@@ -156,7 +156,7 @@ export const SliSheet = ({ d }) => (
     </div>
     <div className={`${x.yel} ${x.yMid}`} />
 
-    <KV label="DHL AIR WAYBILL NUMBER (AWB) :">{d.awb}</KV>
+    <KV label={`${d.carrierName || 'DHL'} AIR WAYBILL NUMBER (AWB) :`}>{d.awb}</KV>
     <KV label="IE CODE NO (10 DIGIT) :">{d.iec}</KV>
     <KV label="IEC BRANCH CODE :">{d.branch}</KV>
     <KV label="PAN NUMBER :">{d.pan}</KV>
@@ -222,7 +222,7 @@ export const SliSheet = ({ d }) => (
       </div>
     ))}
 
-    <div className={`${x.yel} ${x.yRow}`}>Please TICK &amp; LIST the documents provided to DHL with the shipment :</div>
+    <div className={`${x.yel} ${x.yRow}`}>Please TICK &amp; LIST the documents provided to {d.carrierName || 'DHL'} with the shipment :</div>
     <div className={x.dk}>
       <div>{SLI_DOCS.slice(0, 4).map(([k, l]) => (
         <div key={k} className={x.dkItem}><span>{l}</span><Tick on={d[`tick_${k}`]} /></div>))}</div>
@@ -232,14 +232,16 @@ export const SliSheet = ({ d }) => (
         <div key={k} className={x.dkItem}><span>{l}</span><Tick on={d[`tick_${k}`]} /></div>))}</div>
     </div>
     <div className={x.auth}>
-      In forwarding this document, I/We authorize DHL Express (India) Pvt. Ltd. (‘DHL’), its group companies and their agents, to act as our agent to clear this Shipment from Customs and also give our consent to sign, submit and file in physical or digitally, the e-way bill / shipping bill and other forms, as and when required, under various statutes to authorities for undertaking the Shipment on our behalf.
+      In forwarding this document, I/We authorize {d.carrierLegalName && d.carrierShort
+        ? `${d.carrierLegalName} (‘${d.carrierShort}’)`
+        : 'DHL Express (India) Pvt. Ltd. (‘DHL’)'}, its group companies and their agents, to act as our agent to clear this Shipment from Customs and also give our consent to sign, submit and file in physical or digitally, the e-way bill / shipping bill and other forms, as and when required, under various statutes to authorities for undertaking the Shipment on our behalf.
     </div>
     <div className={x.notes}>
       <div className={x.pre}>{`Please indicate API (As per Invoice) if any detail is mentioned in the Invoice.
 We hereby confirm that the above details declared are true and correct.
 We confirm that our company's IEC & Bank AD Code are registered with EDI System of Air Cargo at the port of clearance
 SCOMET Declaration is applicable for chapters 28,29,34,38,70,72-85,87-90
-LC (Letter of Credit) Shipments are not handled by DHL`}</div>
+LC (Letter of Credit) Shipments are not handled by ${d.carrierName || 'DHL'}`}</div>
       <div className={x.noteSign}>SIGNATURE OF EXPORTER/ STAMP</div>
     </div>
   </div>

@@ -7,7 +7,18 @@ import { packingFields, sliFields, annexureFields, scometFields, selfDeclFields,
 export const EXTRA_DOCS = [
   { id: 'packing', label: 'Packing List', file: 'Packing-List', build: (data) => overlayCommercial('packing', buildPackingListDefaults(data), data),
     fields: packingFields, Sheet: PackingListSheet, side: 12, margins: { top: 12, bottom: 10 }, letterhead: true },
-  { id: 'sli', label: 'DHL SLI', file: 'DHL-SLI', build: (data) => overlayCommercial('sli', buildSliDefaults(data), data),
+  { id: 'sli', label: 'SLI', file: 'SLI', build: (data) => {
+    const carrier = getCarrier(data);
+    const carrierName = carrier.id === 'other'
+      ? carrier.displayName || carrier.label
+      : carrier.label;
+    return overlayCommercial('sli', {
+      ...buildSliDefaults(data),
+      carrierName,
+      carrierShort: carrier.short,
+      carrierLegalName: carrier.legalName,
+    }, data);
+  },
     fields: sliFields, Sheet: SliSheet, side: 6, margins: { top: 8, bottom: 8 }, letterhead: false },
   { id: 'annexure', label: 'Annexure-A', file: 'Annexure-A', build: (data) => overlayCommercial('annexure', buildAnnexureDefaults(data), data),
     fields: annexureFields, Sheet: AnnexureSheet, side: 20, margins: { top: 20, bottom: 15 }, letterhead: true },

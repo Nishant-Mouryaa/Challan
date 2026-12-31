@@ -4,7 +4,7 @@ import d from "../../styles/docs.module.css";
 import ui from "../../styles/documentCenter.module.css";
 import { EXTRA_DOCS } from "../extraDocs";
 import { getMode } from "../../data/invoiceModes";
-import { recommendedDocIds } from "../../data/carriers";
+import { getCarrier, recommendedDocIds } from "../../data/carriers";
 import {
   downloadTextPdf,
   UnsupportedPdfTextError,
@@ -83,6 +83,22 @@ const ExportDocumentsModal = ({
   onSave,
 }) => {
   const savedDocuments = invoiceData.supportingDocuments || {};
+  const selectedCarrier = getCarrier(invoiceData);
+  const selectedCarrierName = selectedCarrier.id === 'other'
+    ? selectedCarrier.displayName || selectedCarrier.label
+    : selectedCarrier.label;
+  const documentLabel = (doc) =>
+    doc.id === 'sli'
+      ? `${selectedCarrierName} SLI`
+      : doc.label;
+  const documentFields = (doc) =>
+    doc.id === 'sli'
+      ? (doc.fields || []).map((field) =>
+        field.k === 'awb'
+          ? { ...field, label: `${selectedCarrierName} AWB number` }
+          : field
+      )
+      : doc.fields || [];
 
   const dialogRef = useRef(null);
   const closeButtonRef = useRef(null);
@@ -119,10 +135,11 @@ const ExportDocumentsModal = ({
     DOCUMENTS[0];
 
   const normalizedSearch = search.trim().toLowerCase();
+  const activeDocumentLabel = documentLabel(activeDocument);
 
   const filteredDocuments = DOCUMENTS.filter((doc) => {
     const searchable =
-      `${doc.label} ${doc.category} ${doc.description}`.toLowerCase();
+      `${documentLabel(doc)} ${doc.category} ${doc.description}`.toLowerCase();
 
     return searchable.includes(normalizedSearch);
   });
@@ -152,6 +169,7 @@ const ExportDocumentsModal = ({
   const safeInvoiceNumber = String(
     invoiceData.invoiceNo || 'draft'
   ).replace(/[\\/:*?"<>|]/g, '-');
+  const safeCarrierName = selectedCarrierName.replace(/[\\/:*?"<>|]/g, '-');
 
   const isBusy = Boolean(busy);
 
@@ -299,7 +317,7 @@ const ExportDocumentsModal = ({
     if (busyRef.current) return;
 
     const confirmed = window.confirm(
-      `Reset "${activeDocument.label}" to invoice data? ` +
+      `Reset "${activeDocumentLabel}" to invoice data? ` +
         'Any edits to this document will be replaced.'
     );
 
@@ -351,13 +369,15 @@ const ExportDocumentsModal = ({
       const sections = documentsToDownload.map(
         (doc) => ({
           element: sheetRefs.current[doc.id],
-          title: doc.label,
+          title: documentLabel(doc),
         })
       );
 
       const filename =
         documentsToDownload.length === 1
-          ? `${documentsToDownload[0].file}-${safeInvoiceNumber}.pdf`
+          ? documentsToDownload[0].id === 'sli'
+            ? `${safeCarrierName}-SLI-${safeInvoiceNumber}.pdf`
+            : `${documentsToDownload[0].file}-${safeInvoiceNumber}.pdf`
           : `Export-Documents-${safeInvoiceNumber}.pdf`;
 
       await downloadTextPdf(
@@ -632,7 +652,7 @@ const ExportDocumentsModal = ({
                           onChange={() =>
                             toggleSelected(doc.id)
                           }
-                          aria-label={`Include ${doc.label} in combined PDF`}
+                          aria-label={`Include ${documentLabel(doc)} in combined PDF`}
                         />
 
                         <button
@@ -649,7 +669,7 @@ const ExportDocumentsModal = ({
                           <span
                             className={ui.documentLabel}
                           >
-                            {doc.label}
+                            {documentLabel(doc)}
                           </span>
 
                           <span
@@ -717,7 +737,7 @@ const ExportDocumentsModal = ({
                   {activeDocument.category}
                 </div>
 
-                <h3>{activeDocument.label}</h3>
+                <h3>{activeDocumentLabel}</h3>
 
                 <p>{activeDocument.description}</p>
               </div>
@@ -851,7 +871,7 @@ const ExportDocumentsModal = ({
             >
               <div
                 className={ui.previewScroller}
-                aria-label={`${activeDocument.label} preview`}
+                aria-label={`${activeDocumentLabel} preview`}
               >
                 <div className={ui.stage}>
                   {DOCUMENTS.map((doc) => {
@@ -933,11 +953,11 @@ const ExportDocumentsModal = ({
                     disabled={isBusy}
                   >
                     <legend className={ui.srOnly}>
-                      {activeDocument.label} fields
+                      {activeDocumentLabel} fields
                     </legend>
 
                     <div className={ui.fieldGrid}>
-                      {(activeDocument.fields || []).map(
+                      {documentFields(activeDocument).map(
                         (field) => (
                           <Field
                             key={`${activeId}-${field.k}`}

@@ -96,7 +96,7 @@ const ModeDetails = ({ mode, details = {}, onChange }) => {
           </Field>
         </div>
         <p className={m.hint} style={{ margin: 0 }}>
-          These fill the Packing List, DHL SLI and Annexure-A automatically.
+          These fill the Packing List, SLI and Annexure-A automatically.
         </p>
       </fieldset>
     );

@@ -124,7 +124,7 @@ const DOCUMENT_META = {
   sli: {
     category: 'Shipping documents',
     description:
-      'DHL shipping instructions, customs information, and declarations.',
+      'Shipping instructions, customs information, and declarations.',
   },
 
   annexure: {

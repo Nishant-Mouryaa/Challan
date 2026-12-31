@@ -33,7 +33,7 @@ export const packingFields = [
 export const sliFields = [
   F('shipper', 'Shipper name'), F('consignee', 'Consignee name'),
   F('invoiceNo', 'Invoice no'), F('invoiceDate', 'Invoice date'),
-  F('awb', 'DHL AWB number'), F('iec', 'IE code'), F('branch', 'IEC branch code'),
+  F('awb', 'Air waybill number (AWB)'), F('iec', 'IE code'), F('branch', 'IEC branch code'),
   F('pan', 'PAN'), F('gstin', 'GSTIN cell'),
   F('igstA', 'IGST option A'), F('igstB', 'IGST option B (LUT)'),
   F('igstC', 'IGST option C', { rows: 4 }),
