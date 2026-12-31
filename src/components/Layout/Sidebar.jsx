@@ -31,16 +31,7 @@ const navGroups = [
       },
     ],
   },
-  {
-    label: 'Cash booking',
-    items: [
-      {
-        label: 'Cash rate card',
-        icon: 'receipt',
-        href: '/cash-rate-card',
-      },
-    ],
-  },
+
   {
     label: 'International invoices',
     items: [
@@ -60,6 +51,31 @@ const navGroups = [
       },
     ],
   },
+  {
+  label: 'Courier reporting',
+  items: [
+    {
+      label: 'DTDC MIS',
+      icon: 'files',
+      href: '/dtdc-mis',
+    },
+    {
+      label: 'Scan India Post',
+      icon: 'files',
+      href: '/post-scan',
+    },
+    {
+      label: 'Scan Blue Dart',
+      icon: 'files',
+      href: '/blue-dart-scan',
+    },
+    {
+      label: 'MIS billing',
+      icon: 'receipt',
+      href: '/mis-billing',
+    },
+  ],
+},
   {
     label: 'Quotations',
     items: [
@@ -108,31 +124,7 @@ const navGroups = [
       },
     ],
   },
-  {
-  label: 'Courier reporting',
-  items: [
-    {
-      label: 'DTDC MIS',
-      icon: 'files',
-      href: '/dtdc-mis',
-    },
-    {
-      label: 'Scan India Post',
-      icon: 'files',
-      href: '/post-scan',
-    },
-    {
-      label: 'Scan Blue Dart',
-      icon: 'files',
-      href: '/blue-dart-scan',
-    },
-    {
-      label: 'MIS billing',
-      icon: 'receipt',
-      href: '/mis-billing',
-    },
-  ],
-},
+  
   {
     label: 'Weight reporting',
     items: [
@@ -150,6 +142,16 @@ const navGroups = [
         label: 'Ledgers & transactions',
         icon: 'users',
         href: '/mis-accounts',
+      },
+    ],
+  },
+    {
+    label: 'Cash booking',
+    items: [
+      {
+        label: 'Cash rate card',
+        icon: 'receipt',
+        href: '/cash-rate-card',
       },
     ],
   },
