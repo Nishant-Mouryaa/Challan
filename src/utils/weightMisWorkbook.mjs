@@ -3,7 +3,53 @@ import { calculateWeightMis, weightMisTotals } from './weightMis.mjs';
 export function buildWeightMisWorkbook(ExcelJS, sheets) {
   const book = new ExcelJS.Workbook();
   book.creator = 'easyOp';
-  const names = new Set();
+  const names = new Set(['summary']);
+  const summary = book.addWorksheet('Summary');
+  summary.columns = [
+    { header: 'Sheet', key: 'sheet', width: 22 },
+    { header: 'Location', key: 'location', width: 38 },
+    { header: 'Client', key: 'client', width: 20 },
+    { header: 'Date', key: 'date', width: 14 },
+    { header: 'Tracking', key: 'tracking', width: 22 },
+    { header: 'No. of Boxes', key: 'boxes', width: 14 },
+    { header: 'Total Amount (₹)', key: 'amount', width: 18 },
+  ];
+  summary.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  summary.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF9E1931' } };
+  summary.getRow(1).alignment = { vertical: 'middle' };
+  summary.getRow(1).height = 28;
+  sheets.forEach((sheet, index) => {
+    const total = weightMisTotals(sheet);
+    const row = summary.addRow([
+      'Shipment ' + (index + 1),
+      sheet.location,
+      sheet.client,
+      sheet.date,
+      sheet.tracking,
+      sheet.rows.length,
+      total.cost,
+    ]);
+    row.getCell(7).numFmt = '0.00';
+  });
+  const grandTotalRow = summary.addRow([
+    'GRAND TOTAL',
+    '',
+    '',
+    '',
+    '',
+    sheets.reduce((sum, sheet) => sum + sheet.rows.length, 0),
+    {
+      formula: 'SUM(G2:G' + (sheets.length + 1) + ')',
+      result: sheets.reduce((sum, sheet) => sum + weightMisTotals(sheet).cost, 0),
+    },
+  ]);
+  grandTotalRow.font = { bold: true };
+  grandTotalRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+  grandTotalRow.getCell(7).numFmt = '0.00';
+  summary.getColumn(7).numFmt = '0.00';
+  summary.views = [{ state: 'frozen', ySplit: 1 }];
+  summary.autoFilter = { from: 'A1', to: 'G' + (sheets.length + 1) };
+
   for (const [index, sheet] of sheets.entries()) {
     const base = ((sheet.location || 'Shipment') + ' ' + (sheet.date || '')).replace(/[\\/*?:[\]]/g, ' ').trim().slice(0, 27) || 'Shipment';
     let name = base;

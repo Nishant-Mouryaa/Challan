@@ -37,13 +37,23 @@ test('uses workbook formulas and permits chargeable overrides', async () => {
   sheet.rows[0].chargeable = 25;
   const report = validateWeightMisReport({ title: 'Fedbank', sheets: [sheet] });
   const book = buildWeightMisWorkbook(ExcelJS, report.sheets);
-  const ws = book.worksheets[0];
+  const summary = book.worksheets[0];
+  assert.equal(summary.name, 'Summary');
+  assert.equal(summary.getCell('A2').value, 'Shipment 1');
+  assert.equal(summary.getCell('B2').value, 'Jaipur (Fedbank) - 302001');
+  assert.equal(summary.getCell('F2').value, 5);
+  assert.equal(summary.getCell('G2').value, 5236);
+  assert.equal(summary.getCell('A3').value, 'GRAND TOTAL');
+  assert.equal(summary.getCell('F3').value, 5);
+  assert.match(summary.getCell('G3').formula, /SUM\(G2:G2\)/);
+  assert.equal(summary.getCell('G3').result, 5236);
+  const ws = book.worksheets[1];
   assert.equal(ws.getCell('G6').value, 25);
   assert.match(ws.getCell('F6').formula, /C6\*D6\*E6/);
   assert.equal(ws.getCell('I6').result, 1000);
   const copy = new ExcelJS.Workbook();
   await copy.xlsx.load(await book.xlsx.writeBuffer());
-  assert.equal(copy.worksheets[0].getCell('B10').value, 54);
+  assert.equal(copy.worksheets[1].getCell('B10').value, 54);
 });
 
 test('rejects invalid settings and missing actual weights', () => {
