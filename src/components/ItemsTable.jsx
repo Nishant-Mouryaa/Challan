@@ -30,9 +30,9 @@ const ItemsTable = ({ items, onItemChange, onAddItem, onRemoveItem }) => {
           <thead>
             <tr>
               <th style={{ width: '5%' }}>S.No</th>
-              <th style={{ width: '8%' }}>Qty</th>
-              <th style={{ width: '42%' }}>Description of Goods</th>
-              <th style={{ width: '18%' }}>Per Pcs (₹)</th>
+              <th style={{ width: '12%' }}>Qty</th>
+              <th style={{ width: '38%' }}>Description of Goods</th>
+              <th style={{ width: '20%' }}>Per Pcs (₹)</th>
               <th style={{ width: '18%' }}>Total Value (₹)</th>
               <th style={{ width: '9%' }}>Action</th>
             </tr>
@@ -41,7 +41,7 @@ const ItemsTable = ({ items, onItemChange, onAddItem, onRemoveItem }) => {
             {items.map((item, index) => (
               <tr key={index}>
                 <td>{index + 1}</td>
-                <td>
+                <td className={`${styles.quantityColumn} quantityColumn`}>
                   <input
                     type="number"
                     min="1"
@@ -65,7 +65,7 @@ const ItemsTable = ({ items, onItemChange, onAddItem, onRemoveItem }) => {
                     className={styles.itemInput}
                   />
                 </td>
-                <td>
+                <td className="priceColumn">
                   <input
                     type="number"
                     min="0"

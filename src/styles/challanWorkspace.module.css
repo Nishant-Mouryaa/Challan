@@ -1252,11 +1252,12 @@
 }
 
 .challanPage :global(.itemsTable) {
-  min-width: 680px;
+  min-width: 900px;
   margin: 0;
   border: 0;
   border-collapse: separate;
   border-spacing: 0;
+  table-layout: fixed;
 }
 
 .challanPage :global(.itemsTable thead) {
@@ -1281,6 +1282,14 @@
   border-bottom: 1px solid #edf0f3;
 }
 
+.challanPage :global(.itemsTable td.quantityColumn) {
+  padding: 10px 6px;
+}
+
+.challanPage :global(.itemsTable td.priceColumn) {
+  padding: 10px 6px;
+}
+
 .challanPage :global(.itemsTable tbody tr:hover td) {
   background: #fbfcfd;
 }
@@ -1290,11 +1299,33 @@
 }
 
 .challanPage :global(.itemsTable .itemInput) {
+  width: 100%;
+  min-width: 0;
   min-height: 40px;
   padding: 8px 10px;
   border-color: #e0e4ea;
   border-radius: 8px;
-  font-size: 12px;
+  color: #263040;
+  background: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.challanPage :global(.itemsTable td.quantityColumn .itemInput) {
+  width: 100%;
+  min-width: 82px;
+  padding-right: 6px;
+  padding-left: 6px;
+  text-align: left;
+}
+
+.challanPage :global(.itemsTable td.priceColumn .itemInput) {
+  width: 100%;
+  min-width: 112px;
+  padding-right: 6px;
+  padding-left: 6px;
+  text-align: left;
 }
 
 .challanPage :global(.itemsTable .itemInput:focus) {
@@ -1568,6 +1599,11 @@
   .challanPage .stepper {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     overflow: visible;
+  }
+
+  .challanPage :global(.itemsTable .itemInput) {
+    min-height: 44px;
+    font-size: 16px;
   }
 
   .challanPage .stepButton {
